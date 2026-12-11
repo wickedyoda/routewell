@@ -85,7 +85,12 @@ final class MockRouterSettingsServices: RouterSettingsServices {
         environment.setMockSSHScenario(.off)
     }
 
-    func sshSteps() -> any OnboardingServices { MockOnboardingServices(scenario: .found, delay: delay) }
+    func sshSteps() -> any OnboardingServices {
+        let services = MockOnboardingServices(scenario: .found, delay: delay)
+        services.sshPort = sshPort
+        services.onSetPort = { [weak self] port in self?.sshPort = port }
+        return services
+    }
 
     func sshStepsEnded(connected: Bool) {
         calls.append("sshStepsEnded(\(connected))")

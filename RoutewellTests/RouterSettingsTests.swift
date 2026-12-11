@@ -335,6 +335,18 @@ private struct LiveFixture {
     #expect(environment.mockSSHScenario == .populated)
 }
 
+@MainActor @Test func aNewPortIsSavedWithSSHOffWithoutTheSteps() async {
+    let (_, services, model) = await mockFixture()
+    services.turnSSHOff()
+    await model.reloadLocal()
+    #expect(!model.sshOn)
+    model.portDraft = "2222"
+    model.commitPort()
+    #expect(services.ssh.port == 2222)
+    #expect(model.sshSheet == nil)
+    #expect(model.sshMessage == nil)
+}
+
 @MainActor @Test func aKeyFileIsCheckedBeforeItIsSaved() async {
     let (_, services, model) = await mockFixture()
     model.chooseKeyFile()

@@ -128,8 +128,11 @@ struct OnboardingView: View {
                 LinkButton("Enter Address Manually…") { model.enterAddress() }
             }
         case .check:
-            RowsBox(rows: zip(["Reaching SSH on \(model.host):\(model.services.sshPort)", "Signing in as root with \(model.key?.name ?? "your key")"],
-                              model.state.rows).map { $0 })
+            VStack(spacing: 12) {
+                RowsBox(rows: zip(["Reaching SSH on \(model.host):\(model.services.sshPort)", "Signing in as root with \(model.key?.name ?? "your key")"],
+                                  model.state.rows).map { $0 })
+                if model.state == .sshUnreach { portField }
+            }
         case .found:
             VStack(spacing: 12) {
                 FoundCard(address: model.displayAddress)
@@ -273,7 +276,20 @@ struct OnboardingView: View {
                         .strokeBorder(Color.primary.opacity(0.22), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 }
             }
+            portField
             KeyNotes()
+        }
+    }
+
+    /// The router's SSH port. Shown on the key step and again when SSH does
+    /// not answer, so a wrong port can be corrected without starting over.
+    private var portField: some View {
+        FieldGroup(label: "SSH port", note: "The port the router’s SSH server uses. Most use 22.",
+                   error: model.portProblem) {
+            TextField("Port", text: $model.portDraft)
+                .textFieldStyle(.roundedBorder).controlSize(.large).labelsHidden()
+                .multilineTextAlignment(.trailing)
+                .frame(width: 90)
         }
     }
 }
