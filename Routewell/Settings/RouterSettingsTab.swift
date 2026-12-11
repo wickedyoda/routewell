@@ -153,6 +153,17 @@ struct RouterSettingsTab: View {
                     Text("Adds ping and wake, port status, storage, the system log, DHCP reservations and network tests.")
                 }
             }
+            LabeledContent {
+                TextField("Port", text: $model.portDraft)
+                    .labelsHidden()
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 64)
+                    .focused($focus, equals: .port)
+                    .onSubmit { model.commitPort() }
+            } label: {
+                Text("Port")
+                Text("The port the router’s SSH server uses")
+            }
             if model.sshOn {
                 LabeledContent {
                     HStack {
@@ -163,14 +174,6 @@ struct RouterSettingsTab: View {
                 } label: {
                     Text("Key file")
                     Text("Must not have a passphrase")
-                }
-                LabeledContent("Port") {
-                    TextField("Port", text: $model.portDraft)
-                        .labelsHidden()
-                        .multilineTextAlignment(.trailing)
-                        .frame(width: 64)
-                        .focused($focus, equals: .port)
-                        .onSubmit { model.commitPort() }
                 }
                 LabeledContent {
                     if model.hostKey != nil {

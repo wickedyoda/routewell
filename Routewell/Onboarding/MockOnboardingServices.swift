@@ -98,7 +98,16 @@ final class MockOnboardingServices: OnboardingServices {
         return ChosenSSHKey(url: Self.keyURL, bookmark: nil, inspection: .usable(kind: "ED25519"))
     }
 
-    var sshPort: Int { 22 }
+    /// The port the SSH steps use; a test can start it elsewhere.
+    var sshPort = 22
+    /// Reports a port the steps changed, so mock Settings can follow it.
+    var onSetPort: ((Int) -> Void)?
+
+    func setSSHPort(_ port: Int) async {
+        calls.append("setSSHPort(\(port))")
+        sshPort = port
+        onSetPort?(port)
+    }
 
     func scanHostKey(host: String) async -> Result<SSHHostKeyCandidate, SSHFailure> {
         calls.append("scanHostKey")

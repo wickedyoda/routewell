@@ -267,6 +267,49 @@ private func walk(_ model: OnboardingModel, to target: OnboardingState) async {
     await reach(unreachable, .done)
 }
 
+@MainActor @Test func theSSHStepsStartAtTheSavedPort() {
+    let services = MockOnboardingServices(scenario: .found, delay: .zero)
+    services.sshPort = 2222
+    let model = OnboardingModel(services: services)
+    #expect(model.portDraft == "2222")
+    #expect(model.port == 2222)
+    #expect(model.portProblem == nil)
+}
+
+@MainActor @Test func aTypedPortIsSavedBeforeTheHostKeyScan() async {
+    let (model, services) = makeRun(.found)
+    await walk(model, to: .sshChosen)
+    model.portDraft = "2222"
+    model.primary()
+    await reach(model, .hostkey)
+    #expect(services.sshPort == 2222)
+    let saved = services.calls.firstIndex(of: "setSSHPort(2222)")
+    let scanned = services.calls.lastIndex(of: "scanHostKey")
+    #expect(saved != nil && scanned != nil && saved! < scanned!)
+}
+
+@MainActor @Test func anUnreadablePortBlocksContinue() async {
+    let (model, _) = makeRun(.found)
+    await walk(model, to: .sshChosen)
+    model.portDraft = "0"
+    #expect(model.portProblem == "Port must be a number between 1 and 65535.")
+    #expect(model.primaryDisabled)
+    model.primary()
+    #expect(model.state == .sshChosen)
+}
+
+@MainActor @Test func changingThePortOnTheUnreachableStepScansAgain() async {
+    let (model, services) = makeRun(.sshNotReachable)
+    await walk(model, to: .done)
+    #expect(model.state == .sshUnreach)
+    let scans = services.calls.filter { $0 == "scanHostKey" }.count
+    model.portDraft = "2222"
+    model.primary()
+    await reach(model, .hostkey)
+    #expect(services.sshPort == 2222)
+    #expect(services.calls.filter { $0 == "scanHostKey" }.count == scans + 1)
+}
+
 @MainActor @Test func aFailedFinishSaysSoAndCanBeRetried() async {
     let services = MockOnboardingServices(scenario: .found, delay: .zero)
     services.finishSaves = false
@@ -305,7 +348,8 @@ private func walk(_ model: OnboardingModel, to target: OnboardingState) async {
 @Test func theDesignCopyIsKept() {
     #expect(OnboardingState.welcome.spec.primary == "Find My Router")
     #expect(OnboardingState.locked.spec.title == "Sign-in paused")
-    #expect(OnboardingState.sshUnreach.spec.body.contains("port 22"))
+    #expect(OnboardingState.sshUnreach.spec.body.contains("port below"))
+    #expect(!OnboardingState.sshUnreach.spec.body.contains("usually uses port 22"))
     #expect(OnboardingState.allCases.filter { $0.spec.skipSSH }.count == 7)
     #expect(OnboardingStep.allCases.map(\.label) == ["Find router", "Name", "Sign in", "SSH", "Finish"])
 }
@@ -568,4 +612,40 @@ private let discovered = DiscoveredRouter(endpoint: try! RouterEndpoint.parse("1
     #expect(environment.persistence.selectedProfile?.ssh == old)
     #expect(try await environment.sshSetup.hostKeys.storedKeyLine(host: "192.0.2.1", port: 2222) == oldLine)
     #expect(environment.persistence.selectedProfile?.setupComplete == true)
+}
+
+@MainActor @Test func skippingAfterAPortChangePutsTheOldPortAndHostKeyBack() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("onboarding-port-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let environment = liveEnvironment(ScriptedRouter(loginError: nil), sshDirectory: directory, processRunner: FailingProcesses())
+    await environment.waitUntilReady()
+    let setup = LiveOnboardingServices(environment: environment)
+    _ = await setup.trust(discovered)
+    _ = await setup.signIn(to: discovered, name: "router", password: "example-password")
+    #expect(await setup.finish(name: "router"))
+
+    let old = SSHSettings(enabled: false, port: 22, keyFilePath: "/Users/example/.ssh/old")
+    environment.updateSSHSettings(old)
+    await environment.waitUntilReady()
+    let oldLine = "192.0.2.1 ssh-ed25519 \(Data(repeating: 0x22, count: 32).base64EncodedString())"
+    try await environment.sshSetup.hostKeys.approve(host: "192.0.2.1", port: 22, keyLine: oldLine)
+
+    // The steps move the port, trust a key on it, then Skip.
+    let steps = LiveOnboardingServices(environment: environment)
+    steps.probeTimeout = .milliseconds(200)
+    #expect(steps.sshPort == 22)
+    await steps.setSSHPort(2222)
+    #expect(environment.persistence.selectedProfile?.ssh?.port == 2222)
+    #expect(environment.persistence.selectedProfile?.ssh?.enabled == false)
+
+    let key = ChosenSSHKey(url: URL(fileURLWithPath: "/Users/example/.ssh/new"), bookmark: nil, inspection: .usable(kind: "ED25519"))
+    let hostKey = try #require(SSHHostKeyCandidate(keyLine: "192.0.2.1 ssh-ed25519 \(Data(repeating: 0x11, count: 32).base64EncodedString())"))
+    _ = await steps.enableSSH(key: key, hostKey: hostKey, host: "192.0.2.1")
+    #expect(environment.persistence.selectedProfile?.ssh?.port == 2222)
+    #expect(try await environment.sshSetup.hostKeys.storedKeyLine(host: "192.0.2.1", port: 2222) != nil)
+
+    await steps.disableSSH()
+    #expect(environment.persistence.selectedProfile?.ssh == old)
+    #expect(try await environment.sshSetup.hostKeys.storedKeyLine(host: "192.0.2.1", port: 22) == oldLine)
+    #expect(try await environment.sshSetup.hostKeys.storedKeyLine(host: "192.0.2.1", port: 2222) == nil)
 }

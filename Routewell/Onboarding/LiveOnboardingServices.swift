@@ -15,7 +15,18 @@ final class LiveOnboardingServices: OnboardingServices {
     private var profileID: UUID?
     /// SSH as it was before this run first changed it. Skip SSH and closing
     /// the window put it back, so the Settings sheet leaves no trace either.
-    private var sshBefore: (host: String, port: Int, settings: SSHSettings?, hostKeyLine: String?)?
+    /// Captured at the first change of the run — a port edit or `enableSSH`.
+    private var sshBefore: SSHRunBaseline?
+    /// Ports this run wrote a host key to, so undoing can remove them.
+    private var writtenPorts: Set<Int> = []
+
+    /// What the SSH steps must put back when they are skipped or closed.
+    private struct SSHRunBaseline {
+        var host: String
+        var port: Int
+        var settings: SSHSettings?
+        var hostKeyLine: String?
+    }
     /// Longest wait for the session's first SSH probe.
     var probeTimeout: Duration = .seconds(45)
 
@@ -93,6 +104,31 @@ final class LiveOnboardingServices: OnboardingServices {
     /// The profile's SSH port: 22 in onboarding, the saved one in Settings.
     var sshPort: Int { environment.persistence.selectedProfile?.ssh?.port ?? SSHSettings().port }
 
+    /// Saves the port with SSH off, so the host-key scan that follows uses it.
+    /// The profile exists from sign-in onward; before that there is nothing to
+    /// save and nothing to scan.
+    func setSSHPort(_ port: Int) async {
+        guard let profile = environment.persistence.selectedProfile, let host = profile.liveEndpoint?.host else { return }
+        let settings = profile.ssh ?? SSHSettings()
+        guard settings.port != port else { return }
+        await rememberBefore(host: host, port: settings.port)
+        var updated = settings
+        updated.port = port
+        updated.enabled = false
+        environment.updateSSHSettings(updated)
+        await environment.waitUntilReady()
+    }
+
+    /// Records the profile and host key as they were before this run's first
+    /// SSH change. The port passed is the one the old key belongs to.
+    private func rememberBefore(host: String, port: Int) async {
+        guard sshBefore == nil else { return }
+        let line = try? await environment.sshSetup.hostKeys.storedKeyLine(host: host, port: port)
+        sshBefore = SSHRunBaseline(host: host, port: port,
+                                   settings: environment.persistence.selectedProfile?.ssh,
+                                   hostKeyLine: line)
+    }
+
     func scanHostKey(host: String) async -> Result<SSHHostKeyCandidate, SSHFailure> {
         do {
             let candidates = try await scanner.scan(host: host, port: sshPort)
@@ -107,13 +143,11 @@ final class LiveOnboardingServices: OnboardingServices {
     /// address. The other SSH settings (port, user) are kept.
     func enableSSH(key: ChosenSSHKey, hostKey: SSHHostKeyCandidate, host: String) async -> SSHProbeResult {
         let port = sshPort
+        await rememberBefore(host: host, port: port)
         let current = environment.persistence.selectedProfile?.ssh
         do {
-            if sshBefore == nil {
-                let line = try await environment.sshSetup.hostKeys.storedKeyLine(host: host, port: port)
-                sshBefore = (host, port, current, line)
-            }
             try await SSHHostKeyTrust.store(hostKey, host: host, port: port, in: environment.sshSetup.hostKeys)
+            writtenPorts.insert(port)
         } catch {
             return SSHProbeResult(capability: Capability(), failure: .configurationFailed)
         }
@@ -141,6 +175,8 @@ final class LiveOnboardingServices: OnboardingServices {
     func disableSSH() async {
         guard let before = sshBefore else { return }
         sshBefore = nil
+        let written = writtenPorts
+        writtenPorts = []
         environment.updateSSHSettings(before.settings ?? SSHSettings())
         await environment.waitUntilReady()
         let hostKeys = environment.sshSetup.hostKeys
@@ -148,6 +184,10 @@ final class LiveOnboardingServices: OnboardingServices {
             try? await hostKeys.approve(host: before.host, port: before.port, keyLine: line)
         } else {
             try? await hostKeys.revoke(host: before.host, port: before.port)
+        }
+        // A port this run introduced leaves no host key behind.
+        for port in written where port != before.port {
+            try? await hostKeys.revoke(host: before.host, port: port)
         }
     }
 
@@ -176,6 +216,7 @@ final class LiveOnboardingServices: OnboardingServices {
         }
         trusted = nil
         sshBefore = nil
+        writtenPorts = []
     }
 
     private func waitForProbe() async -> SSHProbeResult {

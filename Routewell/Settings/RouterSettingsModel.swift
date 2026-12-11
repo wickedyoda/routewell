@@ -394,7 +394,8 @@ final class RouterSettingsModel {
     }
 
     /// The host key belongs to one port, so a new port asks for the router's
-    /// host key on it again, with the same key file.
+    /// host key on it again, with the same key file. With SSH off there is
+    /// nothing to turn off and no steps to run: the port is simply saved.
     func commitPort() {
         guard let port = RouterSettingsInput.port(portDraft) else {
             sshMessage = "Port must be a number between 1 and 65535."
@@ -403,9 +404,13 @@ final class RouterSettingsModel {
         sshMessage = nil
         portDraft = String(port)
         guard port != services.ssh.port else { return }
-        let key = services.savedKey()
+        let wasOn = sshOn
         services.setSSHPortOff(port)
-        openSSHSheet(key: key)
+        if wasOn {
+            openSSHSheet(key: services.savedKey())
+        } else {
+            Task { [weak self] in await self?.reloadLocal() }
+        }
     }
 
     enum SSHStatus: Equatable {

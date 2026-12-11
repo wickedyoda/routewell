@@ -119,7 +119,7 @@ struct OnboardingSpec {
                                 body: "Make sure its public key is added to the router, then try again.", kind: .check,
                                 primary: "Try Again", secondary: "Choose Another Key…", skipSSH: true),
             .sshUnreach: .init(step: .ssh, motif: .terminal, badge: .warn, title: "SSH isn’t responding",
-                               body: "Check that SSH is turned on in the router’s admin panel. It usually uses port 22.",
+                               body: "Check that SSH is turned on in the router’s admin panel, and that the port below matches it.",
                                kind: .check, primary: "Try Again", skipSSH: true),
             .done: .init(step: .finish, motif: .done, title: allSet, body: ready, kind: .done, primary: "Open Routewell"),
             .doneNoSsh: .init(step: .finish, motif: .done, title: allSet, body: ready, kind: .done, primary: "Open Routewell"),

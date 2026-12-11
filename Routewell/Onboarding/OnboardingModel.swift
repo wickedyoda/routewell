@@ -12,6 +12,8 @@ final class OnboardingModel {
     @ObservationIgnored private(set) var history: [OnboardingState] = [.welcome]
     /// The Manual step's field. Also shows the found address elsewhere.
     var address = ""
+    /// The SSH steps' port field, shared with Settings. Starts at the saved port.
+    var portDraft: String
     var name = "router"
     var password = ""
     private(set) var router: DiscoveredRouter?
@@ -53,6 +55,7 @@ final class OnboardingModel {
 
     init(services: any OnboardingServices) {
         self.services = services
+        portDraft = String(services.sshPort)
     }
 
     /// The SSH steps alone, for a router that is already set up. A usable
@@ -73,8 +76,24 @@ final class OnboardingModel {
 
     var spec: OnboardingSpec { state.spec }
 
+    /// The typed SSH port, or `nil` when it is not a port at all.
+    var port: Int? { RouterSettingsInput.port(portDraft) }
+
+    /// Red text under the port field.
+    var portProblem: String? {
+        port == nil ? "Port must be a number between 1 and 65535." : nil
+    }
+
+    /// Steps whose button depends on the port being readable, and so cannot
+    /// run while it is not.
+    private var portMatters: Bool {
+        let states: [OnboardingState] = [.sshKey, .sshChosen, .sshPass, .hostkey, .sshRejected, .sshUnreach]
+        return states.contains(state)
+    }
+
     var primaryDisabled: Bool {
         if busy { return true }
+        if portMatters, portProblem != nil { return true }
         switch state {
         case .manual: return address.trimmingCharacters(in: .whitespaces).isEmpty
         case .password, .wrong: return password.isEmpty
@@ -110,7 +129,9 @@ final class OnboardingModel {
         case .sshChosen: readHostKey()
         case .hostkey: enableSSH()
         case .sshRejected: recheck()
-        case .sshUnreach: hostKeyFailed ? readHostKey() : recheck()
+        case .sshUnreach:
+            if port != services.sshPort { hostKeyFailed = true }
+            hostKeyFailed ? readHostKey() : recheck()
         case .done, .doneNoSsh, .doneNoAdg: finish()
         case .searching, .fallback, .signing, .locked, .sshKey, .sshPass, .sshCheck: break
         }
@@ -315,13 +336,16 @@ final class OnboardingModel {
     }
 
     private func readHostKey() {
-        guard key?.inspection.isUsable == true else { return }
+        guard key?.inspection.isUsable == true, let port = port else { return }
         hostKey = nil
         hostKeyFailed = false
         go(.hostkey)
         busy = true
         let host = host
         run { model in
+            // The scan must use the typed port, and the profile keeps it for
+            // the connection that follows.
+            await model.services.setSSHPort(port)
             let result = await model.services.scanHostKey(host: host)
             guard !Task.isCancelled else { return }
             model.busy = false

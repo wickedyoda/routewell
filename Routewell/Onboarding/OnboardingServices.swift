@@ -38,6 +38,9 @@ protocol OnboardingServices: AnyObject {
     func chooseKeyFile() -> ChosenSSHKey?
     /// The port the SSH steps scan and use.
     var sshPort: Int { get }
+    /// Saves the port on the profile before the host-key scan. Onboarding and
+    /// the Settings sheet both write this one value.
+    func setSSHPort(_ port: Int) async
     func scanHostKey(host: String) async -> Result<SSHHostKeyCandidate, SSHFailure>
     /// Trusts the host key, switches SSH on for the profile, and returns the
     /// session's first SSH probe.
