@@ -63,12 +63,6 @@ jobs:
           # shellcheck disable=SC2086
           swift format lint --strict --configuration .swift-format $files
 
-      - name: Print the formatted test file
-        run: |
-          echo '===BEGIN FORMATTED==='
-          swift format format --configuration .swift-format RoutewellTests/FiltersTabTests.swift
-          echo '===END FORMATTED==='
-
       - name: Lint the workflow files
         run: actionlint -color
       - name: Scan the history for secrets
