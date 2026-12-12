@@ -1,0 +1,13 @@
+# gitleaks reads this instead of the bare defaults.
+[extend]
+useDefault = true
+
+# Test fixtures that are deliberately fake. The key inspector is tested with a
+# PEM header that carries no key, and the SSH tests print a made-up
+# fingerprint. Neither is a credential; both match a default rule.
+[[allowlists]]
+description = "Fake key material and fingerprints in the SSH tests"
+paths = [
+  '''RoutewellKit/Tests/RoutewellKitTests/SSHKeyInspectorTests\.swift''',
+  '''RoutewellKit/Tests/RoutewellKitTests/SSHEnablementTests\.swift''',
+]

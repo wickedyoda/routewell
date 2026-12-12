@@ -56,8 +56,12 @@ reviewed as such.
 alerts in Settings → Code security and analysis once per fork, or the action
 stops with "Dependency review is not supported on this repository".
 
-`actionlint.yaml` lists `xcode-27`, the custom runner image the builds use; add
-any new runner label there or the workflow lint fails.
+`actionlint.yaml` lives in `.github/` — the only place actionlint reads it — and
+lists `xcode-27`, the custom runner image the builds use; add any new runner
+label there or the workflow lint fails.
+
+`.gitleaks.toml` extends the default rules and allowlists two SSH test files
+whose fixtures are deliberately fake key material.
 
 
 ## Adding a dependency
