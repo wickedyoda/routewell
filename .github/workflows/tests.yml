@@ -93,12 +93,13 @@ jobs:
       - name: Validate property lists and entitlements
         run: |
           set -euo pipefail
-          mapfile -t plists < <(git ls-files '*.plist' '*.entitlements')
-          if [ ${#plists[@]} -eq 0 ]; then
+          count=$(git ls-files '*.plist' '*.entitlements' | wc -l | tr -d ' ')
+          if [ "$count" -eq 0 ]; then
             echo "No property lists to validate."
             exit 0
           fi
-          plutil -lint "${plists[@]}"
+          # The runner's bash is 3.2: no mapfile, so hand the list to xargs.
+          git ls-files -z '*.plist' '*.entitlements' | xargs -0 plutil -lint
 
       - name: Validate the Xcode project
         run: xcodebuild -list -project Routewell.xcodeproj
