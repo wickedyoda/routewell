@@ -59,4 +59,5 @@ xcodebuild -project Routewell.xcodeproj -scheme 'Routewell (Mock)' \
 
 Ad-hoc builds do not validate the Keychain identity. The CI workflow in
 `.github/workflows/tests.yml` runs these steps on every pull request into
-`main`.
+`main`, after the quality and security checks described in `docs/checks.md`;
+a failing check stops the run before anything is built.

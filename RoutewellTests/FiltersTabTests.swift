@@ -1,8 +1,9 @@
 import AppKit
-import SwiftUI
-import Testing
 import RoutewellKit
 import RoutewellMock
+import SwiftUI
+import Testing
+
 @testable import Routewell
 
 @MainActor
@@ -67,7 +68,8 @@ private func host(_ environment: AppEnvironment) -> NSWindow {
     let earlier = calendar.date(bySettingHour: 0, minute: 30, second: 0, of: now)!
     list.lastUpdated = earlier.formatted(.iso8601)
     if abs(now.timeIntervalSince(earlier)) >= 60 {
-        #expect(FiltersPresentation.lastUpdated(list, now: now) == "Today at \(earlier.formatted(date: .omitted, time: .shortened))")
+        #expect(
+            FiltersPresentation.lastUpdated(list, now: now) == "Today at \(earlier.formatted(date: .omitted, time: .shortened))")
     }
     list.lastUpdated = "not a date"
     #expect(FiltersPresentation.lastUpdated(list, now: now) == "Unknown")
@@ -76,8 +78,9 @@ private func host(_ environment: AppEnvironment) -> NSWindow {
     #expect(FiltersPresentation.rules(off, downloading: false) == "—")
     #expect(FiltersPresentation.rules(AdGuardFilterList(enabled: true), downloading: false) == "Unknown")
 
-    #expect(FiltersPresentation.intervalChoices(current: 24).map(FiltersPresentation.intervalTitle)
-        == ["1 hour", "12 hours", "24 hours", "3 days", "7 days", "Never"])
+    #expect(
+        FiltersPresentation.intervalChoices(current: 24).map(FiltersPresentation.intervalTitle)
+            == ["1 hour", "12 hours", "24 hours", "3 days", "7 days", "Never"])
     #expect(FiltersPresentation.intervalChoices(current: 6).last == 6)
     #expect(FiltersPresentation.intervalTitle(6) == "6 hours")
     #expect(FiltersPresentation.updateResult(0) == "Lists are up to date")
@@ -148,7 +151,10 @@ private func host(_ environment: AppEnvironment) -> NSWindow {
     let filters = environment.filters
     filters.add([("Example added", "https://lists.example.org/added.txt")], kind: .allowlist)
     await eventually { filters.lists(.allowlist).contains { $0.url == "https://lists.example.org/added.txt" } }
-    #expect(filters.isDownloading(filters.lists(.allowlist).last!))
+    // The mock gives a new list its rules two seconds after the add, and a
+    // loaded runner can pass that between the write and this read. Assert that
+    // the add started a download instead of racing the settle.
+    #expect(filters.downloading["https://lists.example.org/added.txt"] != nil)
 
     await eventually { !environment.adGuard.isWriting }
     filters.segment = .allowlists
@@ -179,11 +185,17 @@ private func host(_ environment: AppEnvironment) -> NSWindow {
 
 @MainActor @Test func addFailsShowsANotice() async {
     let environment = await environment(.addListFails)
-    environment.filters.add([("Example", "https://lists.example.org/x.txt"), ("Second", "https://lists.example.org/y.txt")], kind: .blocklist)
+    environment.filters.add(
+        [("Example", "https://lists.example.org/x.txt"), ("Second", "https://lists.example.org/y.txt")], kind: .blocklist)
     await eventually { environment.adGuard.lastSettingReport != nil }
     let report = environment.adGuard.lastSettingReport!
-    guard case .verifiedMismatch = report.outcome else { Issue.record("\(report.outcome)"); return }
-    #expect(AdGuardPresentation.settingOutcomeText(environment.adGuard.lastSettingIntent!, report.outcome)?.hasPrefix("AdGuard Home did not add the list") == true)
+    guard case .verifiedMismatch = report.outcome else {
+        Issue.record("\(report.outcome)")
+        return
+    }
+    #expect(
+        AdGuardPresentation.settingOutcomeText(environment.adGuard.lastSettingIntent!, report.outcome)?.hasPrefix(
+            "AdGuard Home did not add the list") == true)
     // It stops at the first failure.
     try? await Task.sleep(for: .milliseconds(300))
     #expect(await environment.mockAdGuardWrites().filter { if case .addList = $0 { true } else { false } }.count == 1)
@@ -231,7 +243,9 @@ private func host(_ environment: AppEnvironment) -> NSWindow {
     await eventually { filters.conflict != nil }
     #expect(filters.conflict?.first == "||changed-elsewhere.example^")
     #expect(!(await environment.mockAdGuardWrites().contains { if case .setRules = $0 { true } else { false } }))
-    #expect(AdGuardPresentation.settingOutcomeText(environment.adGuard.lastSettingIntent!, environment.adGuard.lastSettingReport!.outcome) == nil)
+    #expect(
+        AdGuardPresentation.settingOutcomeText(
+            environment.adGuard.lastSettingIntent!, environment.adGuard.lastSettingReport!.outcome) == nil)
 
     // Keep Editing: the next Save replaces the rules AdGuard Home has now.
     filters.keepEditingAfterConflict()

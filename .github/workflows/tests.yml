@@ -16,8 +16,107 @@ permissions:
   contents: read
 
 jobs:
+  # Every gate that can fail without building the app. `app` and `package`
+  # wait on these, so nothing is built until the checks pass.
+  checks:
+    name: Quality and security checks
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # gitleaks reads the whole history, and the format check needs a
+          # merge base with the PR's target branch.
+          fetch-depth: 0
+
+      - name: Install check tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_ANALYTICS: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: brew install actionlint gitleaks osv-scanner
+
+      # Quality: only the Swift files this change touches. The tree predates
+      # swift-format, so linting all of it would fail on untouched code and
+      # block every PR for reasons nothing to do with it. A file you touch must
+      # be fully formatted; `swift format format -i` writes the fixes.
+      - name: Lint the changed Swift files
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -n "${BASE_REF:-}" ]; then
+            base="origin/${BASE_REF}"
+          elif [ -n "${BEFORE:-}" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            base="$BEFORE"
+          else
+            base="origin/main"
+          fi
+          files=$(git diff --name-only --diff-filter=AMR "$base"...HEAD -- '*.swift' || true)
+          swift format --version
+          if [ -z "$files" ]; then
+            echo "No Swift files changed; the formatter is present and has nothing to lint."
+            exit 0
+          fi
+          echo "Linting:"; echo "$files"
+          # shellcheck disable=SC2086
+          swift format lint --strict --configuration .swift-format $files
+
+      - name: Lint the workflow files
+        run: actionlint -color
+      - name: Scan the history for secrets
+        run: gitleaks git --redact --no-banner --verbose
+
+      # Dependencies: every resolved lockfile is scanned for known CVEs.
+      # Added dependencies must also survive the dependency-review job below.
+      - name: Scan dependencies for known vulnerabilities
+        run: |
+          set -euo pipefail
+          if ! git ls-files | grep -q 'Package\.resolved$'; then
+            echo "::notice::No Package.resolved in the tree; no locked dependencies to scan yet."
+            exit 0
+          fi
+          version=$(osv-scanner --version | sed -n 's/.*v\([0-9]*\).*/\1/p' | head -1)
+          if [ "${version:-1}" -ge 2 ]; then
+            osv-scanner scan source --recursive --format table .
+          else
+            osv-scanner --recursive .
+          fi
+
+      - name: Validate property lists and entitlements
+        run: |
+          set -euo pipefail
+          count=$(git ls-files '*.plist' '*.entitlements' | wc -l | tr -d ' ')
+          if [ "$count" -eq 0 ]; then
+            echo "No property lists to validate."
+            exit 0
+          fi
+          # The runner's bash is 3.2: no mapfile, so hand the list to xargs.
+          git ls-files -z '*.plist' '*.entitlements' | xargs -0 plutil -lint
+
+      - name: Validate the Xcode project
+        run: xcodebuild -list -project Routewell.xcodeproj
+
+  # Security: refuses a PR that adds a dependency with a known advisory.
+  dependencies:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: moderate
+          comment-summary-in-pr: on-failure
+
   package:
     name: Package tests
+    needs: [checks, dependencies]
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
@@ -28,6 +127,7 @@ jobs:
 
   app:
     name: App tests
+    needs: [checks, dependencies]
     runs-on: xcode-27
     timeout-minutes: 30
     env:
