@@ -148,7 +148,10 @@ private func host(_ environment: AppEnvironment) -> NSWindow {
     let filters = environment.filters
     filters.add([("Example added", "https://lists.example.org/added.txt")], kind: .allowlist)
     await eventually { filters.lists(.allowlist).contains { $0.url == "https://lists.example.org/added.txt" } }
-    #expect(filters.isDownloading(filters.lists(.allowlist).last!))
+    // The mock gives a new list its rules two seconds after the add, and a
+    // loaded runner can pass that between the write and this read. Assert that
+    // the add started a download instead of racing the settle.
+    #expect(filters.downloading["https://lists.example.org/added.txt"] != nil)
 
     await eventually { !environment.adGuard.isWriting }
     filters.segment = .allowlists

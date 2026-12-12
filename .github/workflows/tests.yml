@@ -54,12 +54,12 @@ jobs:
             base="origin/main"
           fi
           files=$(git diff --name-only --diff-filter=AMR "$base"...HEAD -- '*.swift' || true)
+          swift format --version
           if [ -z "$files" ]; then
-            echo "No Swift files changed; nothing to lint."
+            echo "No Swift files changed; the formatter is present and has nothing to lint."
             exit 0
           fi
           echo "Linting:"; echo "$files"
-          swift format --version
           # shellcheck disable=SC2086
           swift format lint --strict --configuration .swift-format $files
 
