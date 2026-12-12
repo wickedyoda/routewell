@@ -40,8 +40,25 @@ xcodebuild -list -project Routewell.xcodeproj
 
 The tree predates `swift-format`: linting all of it fails on code nobody is
 touching, which would block every PR for unrelated reasons. The gate therefore
-covers the Swift files a change touches, so new code is clean while the rest of
-the tree is reformatted deliberately, not by attrition.
+covers the Swift files a change touches. **A file you touch must be fully
+formatted** — the rule is per file, not per line — so run
+
+```bash
+swift format format -i --configuration .swift-format <the files you changed>
+```
+
+before pushing. Formatting that arrives with an unrelated fix is expected and
+reviewed as such.
+
+## Prerequisites on the repository
+
+`Dependency review` needs the repository's dependency graph: enable Dependabot
+alerts in Settings → Code security and analysis once per fork, or the action
+stops with "Dependency review is not supported on this repository".
+
+`actionlint.yaml` lists `xcode-27`, the custom runner image the builds use; add
+any new runner label there or the workflow lint fails.
+
 
 ## Adding a dependency
 

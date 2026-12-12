@@ -38,15 +38,8 @@ jobs:
 
       # Quality: only the Swift files this change touches. The tree predates
       # swift-format, so linting all of it would fail on untouched code and
-      # block every PR for reasons nothing to do with it. New code must be
-      # clean; `swift format format -i` writes the fixes.
-      - name: Print the formatted test file
-        if: always()
-        run: |
-          echo '===BEGIN FORMATTED==='
-          swift format format --configuration .swift-format RoutewellTests/FiltersTabTests.swift
-          echo '===END FORMATTED==='
-
+      # block every PR for reasons nothing to do with it. A file you touch must
+      # be fully formatted; `swift format format -i` writes the fixes.
       - name: Lint the changed Swift files
         env:
           BASE_REF: ${{ github.base_ref }}
