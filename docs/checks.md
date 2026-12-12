@@ -13,6 +13,7 @@ check stops the run before a compiler is started.
 | `checks` → Validate property lists and entitlements | `Info.plist` and `Routewell.entitlements` parse | `plutil -lint` failure |
 | `checks` → Validate the Xcode project | `Routewell.xcodeproj` opens | `xcodebuild -list` failure |
 | `dependencies` → Dependency review (PRs) | The PR adds no vulnerable dependency | advisory of moderate or worse severity |
+| `build` → Build app zip | The gate and both test jobs passed, and a Release app was produced, signed, and zipped | any earlier failure, unsigned bundle, missing `.app` |
 
 ## Running them locally
 
@@ -63,6 +64,37 @@ label there or the workflow lint fails.
 `.gitleaks.toml` extends the default rules and allowlists two SSH test files
 whose fixtures are deliberately fake key material.
 
+
+## The app zip
+
+`build` needs `[checks, dependencies, package, app]`, so the zip only exists
+when every gate and both test suites have passed. It builds the `Routewell`
+scheme in Release for both architectures, ad-hoc signs it with the sandbox
+entitlements minus the Keychain group, verifies the signature with
+`codesign --verify --deep --strict`, then writes
+
+```
+Routewell-<version>-<build>-<sha>.zip
+Routewell-<version>-<build>-<sha>.zip.sha256
+```
+
+to the run's artifacts (`Routewell-app-<full sha>`, kept 30 days). `ditto -c -k`
+is used rather than `zip`, because `zip` drops resource forks and the bundle's
+permissions, which breaks the signature.
+
+Pushing a `v*` tag publishes the same two files as a GitHub release, so a
+download does not expire: `git tag v0.1.0 && git push origin v0.1.0`.
+
+The app is ad-hoc signed: it is not notarized, so a download carries the
+quarantine flag. On the Mac that unzips it:
+
+```bash
+xattr -dr com.apple.quarantine Routewell.app
+open Routewell.app
+```
+
+Releasing properly needs a Developer ID certificate and `notarytool`; the job
+is the place to add that once the team and profile exist.
 
 ## Adding a dependency
 

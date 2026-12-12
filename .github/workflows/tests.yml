@@ -5,6 +5,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 # A new push to the same branch or PR cancels the run that is still going.
@@ -98,10 +99,11 @@ jobs:
       - name: Validate the Xcode project
         run: xcodebuild -list -project Routewell.xcodeproj
 
-  # Security: refuses a PR that adds a dependency with a known advisory.
+  # Security: refuses a PR that adds a dependency with a known advisory. The job
+  # always runs and only the review step is PR-gated: a skipped job would skip
+  # everything that needs it, which is how a push to main once ran no tests.
   dependencies:
     name: Dependency review
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -110,6 +112,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/dependency-review-action@v4
+        if: github.event_name == 'pull_request'
         with:
           fail-on-severity: moderate
           comment-summary-in-pr: on-failure
@@ -164,3 +167,88 @@ jobs:
         with:
           name: AppTests.xcresult
           path: ${{ runner.temp }}/AppTests.xcresult
+
+  # The deliverable: a signed, runnable app in a zip, built only once every
+  # check and both test jobs have passed.
+  build:
+    name: Build app zip
+    needs: [checks, dependencies, package, app]
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      DERIVED_DATA: ${{ github.workspace }}/DerivedData
+    steps:
+      - uses: actions/checkout@v5
+
+      # Ad-hoc signing again: no team, no profile. The sandbox entitlements stay
+      # (the app refuses to launch without them) minus the Keychain access
+      # group, which needs a provisioning profile.
+      - name: Prepare CI entitlements
+        run: |
+          cp Routewell/Routewell.entitlements "$RUNNER_TEMP/ci.entitlements"
+          plutil -remove keychain-access-groups "$RUNNER_TEMP/ci.entitlements"
+
+      - name: Build the release app
+        run: |
+          xcodebuild -project Routewell.xcodeproj -scheme Routewell \
+            -configuration Release \
+            -destination 'platform=macOS' \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            -derivedDataPath "$DERIVED_DATA" \
+            CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+            CODE_SIGN_ENTITLEMENTS="$RUNNER_TEMP/ci.entitlements" \
+            build
+
+      - name: Check the built app
+        run: |
+          set -euo pipefail
+          app="$DERIVED_DATA/Build/Products/Release/Routewell.app"
+          if [ ! -d "$app" ]; then
+            echo "::error::Routewell.app was not produced"
+            exit 1
+          fi
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo -archs "$app/Contents/MacOS/Routewell"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist"
+
+      - name: Zip the app
+        run: |
+          set -euo pipefail
+          app="$DERIVED_DATA/Build/Products/Release/Routewell.app"
+          short=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")
+          name="Routewell-${short}-${build}-$(git rev-parse --short=7 HEAD).zip"
+          echo "ZIP_NAME=$name" >> "$GITHUB_ENV"
+          # ditto keeps the bundle's resource forks and permissions intact;
+          # `zip` does not, and the signature can break.
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/$name"
+          cd "$RUNNER_TEMP"
+          shasum -a 256 "$name" | tee "$name.sha256"
+          ls -lh "$name"
+
+      - name: Upload the zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: Routewell-app-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            ${{ runner.temp }}/Routewell-*.zip
+            ${{ runner.temp }}/Routewell-*.zip.sha256
+
+      # A tag push (v1.2.3) publishes the same zip as a release, so the
+      # download outlives the artifact's 30 days.
+      - name: Attach the zip to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
+                 --notes "Built from $GITHUB_SHA by the Tests workflow."
+          gh release upload "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/$ZIP_NAME" "$RUNNER_TEMP/$ZIP_NAME.sha256" --clobber
