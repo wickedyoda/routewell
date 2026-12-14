@@ -59,6 +59,8 @@ account and no cloud service.
 - **Check your router.** See performance, DNS, SQM, and firmware updates. With SSH on, you can also see ports, storage, and system logs.
 - **Stay in the menu bar.** Check your network status without opening the main
   window.
+- **Share logs when something goes wrong.** Settings › General › Export Logs…
+  saves this session's diagnostics and app details as a zip you can send.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/simonsolts/routewell/main/images/wifi-overview.png" alt="The Wi-Fi screen, with a map of Wi-Fi devices by band and signal, the networks, suggestions, and the three radios" width="900">

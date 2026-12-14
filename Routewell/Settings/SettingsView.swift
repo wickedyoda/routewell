@@ -1,5 +1,5 @@
-import SwiftUI
 import RoutewellKit
+import SwiftUI
 
 /// The Settings tabs. The raw value is the tab's title.
 enum SettingsTab: String, CaseIterable, Identifiable {
@@ -27,7 +27,7 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var model = model
         TabView(selection: $model.settingsTab) {
-            GeneralSettingsTab()
+            GeneralSettingsTab(environment: environment)
                 .tabItem { Label(SettingsTab.general.rawValue, systemImage: SettingsTab.general.symbol) }
                 .tag(SettingsTab.general)
             routerTab
@@ -73,7 +73,7 @@ struct SettingsView: View {
     static func services(_ environment: AppEnvironment) -> (any RouterSettingsServices)? {
         guard let profile = environment.persistence.selectedProfile else { return nil }
         #if DEBUG
-        if environment.model.mode == .mock { return environment.mockRouterSettings }
+            if environment.model.mode == .mock { return environment.mockRouterSettings }
         #endif
         guard environment.model.mode == .live, profile.liveEndpoint != nil, profile.setupComplete else { return nil }
         return environment.liveRouterSettings
@@ -83,7 +83,8 @@ struct SettingsView: View {
 /// No router on this Mac yet: onboarding is open.
 private struct NoRouterSettingsTab: View {
     var body: some View {
-        ContentUnavailableView("No Router", systemImage: "wifi.router",
-                               description: Text("Finish setting up a router to see its settings here."))
+        ContentUnavailableView(
+            "No Router", systemImage: "wifi.router",
+            description: Text("Finish setting up a router to see its settings here."))
     }
 }

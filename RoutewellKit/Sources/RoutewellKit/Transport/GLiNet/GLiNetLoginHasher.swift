@@ -34,18 +34,25 @@ public struct GLiNetChallenge: Sendable, Equatable {
 /// the password with the challenge's algorithm and salt, then a digest of
 /// `username:crypt:nonce` using the challenge's hash method.
 public enum GLiNetLoginHasher {
-    public static func loginHash(username: String, password: String, challenge: GLiNetChallenge) throws(GLiNetRPCError) -> String {
+    /// The Unix-crypt string for the password under the challenge's algorithm
+    /// and salt. This is the slow half of a login: sha256/sha512 crypt is
+    /// deliberately expensive, and it does not need the challenge's nonce.
+    public static func passwordCipher(password: String, challenge: GLiNetChallenge) throws(GLiNetRPCError) -> String {
         let salt = sanitizedSalt(challenge.salt)
 
-        let crypt: String
         switch challenge.alg {
-        case 1: crypt = UnixCrypt.md5Crypt(password: password, salt: salt)
-        case 5: crypt = UnixCrypt.sha256Crypt(password: password, salt: salt)
-        case 6: crypt = UnixCrypt.sha512Crypt(password: password, salt: salt)
+        case 1: return UnixCrypt.md5Crypt(password: password, salt: salt)
+        case 5: return UnixCrypt.sha256Crypt(password: password, salt: salt)
+        case 6: return UnixCrypt.sha512Crypt(password: password, salt: salt)
         default: throw .unsupportedAlgorithm(challenge.alg)
         }
+    }
 
-        let material = Data("\(username):\(crypt):\(challenge.nonce)".utf8)
+    /// The digest a `login` call sends: `username:cipher:nonce` under the
+    /// challenge's hash method. Cheap, so it can be made against a fresh
+    /// challenge's nonce at the last moment.
+    public static func loginHash(username: String, cipher: String, challenge: GLiNetChallenge) throws(GLiNetRPCError) -> String {
+        let material = Data("\(username):\(cipher):\(challenge.nonce)".utf8)
         switch challenge.hashMethod {
         case nil, "md5":
             return hexDigest(Insecure.MD5.hash(data: material))
@@ -56,6 +63,15 @@ public enum GLiNetLoginHasher {
         case let other?:
             throw .unsupportedHashMethod(other)
         }
+    }
+
+    /// Cipher and digest in one step, from a single challenge. The login
+    /// client uses the two halves separately so the digest can be made from
+    /// a challenge taken after the crypt has finished.
+    public static func loginHash(username: String, password: String, challenge: GLiNetChallenge) throws(GLiNetRPCError) -> String
+    {
+        let cipher = try passwordCipher(password: password, challenge: challenge)
+        return try loginHash(username: username, cipher: cipher, challenge: challenge)
     }
 
     /// Trims CR/LF and leading/trailing `$` from a salt the router sent us.

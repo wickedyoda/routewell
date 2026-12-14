@@ -33,27 +33,34 @@ public protocol RouterBackend: Sendable {
     /// Back Up Now and Restore… for AdGuard Home's config.
     /// `nil` without SSH or without an AdGuard Home connection.
     var adGuardBackups: (any AdGuardBackupControl)? { get }
+    /// Releases anything the backend holds outside this process — for the
+    /// live backend, the router login session. Called when a lease is
+    /// replaced, the router is forgotten, or the app quits.
+    func close() async
 }
 
-public extension RouterBackend {
-    var clients: (any ClientsService)? { nil }
-    var queryLog: (any QueryLogService)? { nil }
-    var network: (any NetworkService)? { nil }
-    var maintenance: (any MaintenanceService)? { nil }
-    var vpn: (any VPNService)? { nil }
-    var plugins: (any PluginsService)? { nil }
-    var telemetry: (any TelemetryService)? { nil }
-    var clientActions: (any ClientActionsService)? { nil }
-    var router: (any RouterService)? { nil }
-    var wifi: (any WiFiService)? { nil }
-    var wifiControl: (any WiFiControl)? { nil }
-    var ssh: (any SSHService)? { nil }
-    var adGuardService: (any AdGuardServiceControl)? { nil }
-    var adGuardSettings: (any AdGuardSettingControl)? { nil }
-    var adGuardOverview: (any AdGuardOverviewService)? { nil }
-    var adGuardBackups: (any AdGuardBackupControl)? { nil }
+extension RouterBackend {
+    public var clients: (any ClientsService)? { nil }
+    public var queryLog: (any QueryLogService)? { nil }
+    public var network: (any NetworkService)? { nil }
+    public var maintenance: (any MaintenanceService)? { nil }
+    public var vpn: (any VPNService)? { nil }
+    public var plugins: (any PluginsService)? { nil }
+    public var telemetry: (any TelemetryService)? { nil }
+    public var clientActions: (any ClientActionsService)? { nil }
+    public var router: (any RouterService)? { nil }
+    public var wifi: (any WiFiService)? { nil }
+    public var wifiControl: (any WiFiControl)? { nil }
+    public var ssh: (any SSHService)? { nil }
+    public var adGuardService: (any AdGuardServiceControl)? { nil }
+    public var adGuardSettings: (any AdGuardSettingControl)? { nil }
+    public var adGuardOverview: (any AdGuardOverviewService)? { nil }
+    public var adGuardBackups: (any AdGuardBackupControl)? { nil }
 
-    func service(for area: DataArea) -> (any FeatureService)? {
+    /// Nothing to release outside the process by default.
+    public func close() async {}
+
+    public func service(for area: DataArea) -> (any FeatureService)? {
         switch area {
         case .clients: clients
         case .queryLog: queryLog
