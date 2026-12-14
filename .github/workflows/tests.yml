@@ -247,8 +247,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
-                 --notes "Built from $GITHUB_SHA by the Tests workflow."
+          # A beta tag publishes a pre-release, so GitHub does not offer it as
+          # the latest release.
+          notes="Built from $GITHUB_SHA by the Tests workflow."
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME exists; replacing its files."
+          else
+            case "$GITHUB_REF_NAME" in
+              *beta*)
+                gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
+                  --prerelease --notes "$notes"
+                ;;
+              *)
+                gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
+                  --notes "$notes"
+                ;;
+            esac
+          fi
           gh release upload "$GITHUB_REF_NAME" \
             "$RUNNER_TEMP/$ZIP_NAME" "$RUNNER_TEMP/$ZIP_NAME.sha256" --clobber
