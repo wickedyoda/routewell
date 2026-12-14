@@ -1,6 +1,7 @@
 import Foundation
-import Testing
 import RoutewellKit
+import Testing
+
 @testable import Routewell
 
 /// The onboarding flow, driven through the mock services, plus the
@@ -56,7 +57,9 @@ private func walk(_ model: OnboardingModel, to target: OnboardingState) async {
         guard await arrive(model, state) else { return }
         if state == target { return }
         switch state {
-        case .password: model.password = "example-password"; model.primary()
+        case .password:
+            model.password = "example-password"
+            model.primary()
         case .sshKey: model.chooseKey()
         default: model.primary()
         }
@@ -121,7 +124,9 @@ private func walk(_ model: OnboardingModel, to target: OnboardingState) async {
     skipped.secondary()
     await reach(skipped, .doneNoSsh)
     seen.formUnion(skipped.history)
-    #expect(Set(OnboardingState.allCases).subtracting(seen).isEmpty, "not reached: \(Set(OnboardingState.allCases).subtracting(seen))")
+    #expect(
+        Set(OnboardingState.allCases).subtracting(seen).isEmpty, "not reached: \(Set(OnboardingState.allCases).subtracting(seen))"
+    )
 }
 
 // MARK: - Back and Skip SSH
@@ -338,7 +343,8 @@ private func walk(_ model: OnboardingModel, to target: OnboardingState) async {
 
 @Test func probeVerdictsMatchTheCheckStates() {
     let now = Date()
-    #expect(SSHProbeResult(capability: Capability(.supported, evidence: .successfulResponse, observedAt: now)).verdict == .connected)
+    #expect(
+        SSHProbeResult(capability: Capability(.supported, evidence: .successfulResponse, observedAt: now)).verdict == .connected)
     #expect(SSHProbeResult(capability: Capability(observedAt: now), failure: .authenticationFailed).verdict == .rejected)
     #expect(SSHProbeResult(capability: Capability(observedAt: now), failure: .hostKeyChanged).verdict == .rejected)
     #expect(SSHProbeResult(capability: Capability(observedAt: now), failure: .connectionFailed).verdict == .unreachable)
@@ -372,8 +378,11 @@ private actor ScriptedRouter: HTTPTransport {
         case "challenge": result = .object(["alg": .number(1), "salt": .string("saltsalt12"), "nonce": .string("nonceabcdef")])
         case "login":
             if let loginError {
-                return Self.reply(.object(["jsonrpc": .string("2.0"), "id": .number(1),
-                                           "error": .object(["code": .number(Double(loginError)), "message": .string("x")])]), request)
+                return Self.reply(
+                    .object([
+                        "jsonrpc": .string("2.0"), "id": .number(1),
+                        "error": .object(["code": .number(Double(loginError)), "message": .string("x")]),
+                    ]), request)
             }
             result = .object(["sid": .string("SID-EXAMPLE")])
         default: result = .object(["model": .string("GL-EXAMPLE"), "firmware_version": .string("4.0.0")])
@@ -382,20 +391,28 @@ private actor ScriptedRouter: HTTPTransport {
     }
 
     static func reply(_ value: JSONValue, _ request: URLRequest) -> (Data, HTTPURLResponse) {
-        (try! JSONEncoder().encode(value), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        (
+            try! JSONEncoder().encode(value),
+            HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        )
     }
 }
 
 @MainActor
-private func liveEnvironment(_ router: ScriptedRouter, store: AtomicJSONStore? = nil,
-                             credentials: any CredentialStore = InMemoryCredentialStore(),
-                             sshDirectory: URL? = nil, processRunner: any ProcessRunning = NoProcesses()) -> AppEnvironment {
-    AppEnvironment(model: AppModel(mode: .live), backend: nil, store: store, credentials: credentials,
-                   sshDirectory: sshDirectory, processRunner: processRunner, transportFactory: { _ in router })
+private func liveEnvironment(
+    _ router: ScriptedRouter, store: AtomicJSONStore? = nil,
+    credentials: any CredentialStore = InMemoryCredentialStore(),
+    sshDirectory: URL? = nil, processRunner: any ProcessRunning = NoProcesses()
+) -> AppEnvironment {
+    AppEnvironment(
+        model: AppModel(mode: .live), backend: nil, store: store, credentials: credentials,
+        sshDirectory: sshDirectory, processRunner: processRunner, transportFactory: { _ in router })
 }
 
 private struct NoProcesses: ProcessRunning {
-    func run(executable: URL, arguments: [String], environment: [String: String], limits: ProcessLimits) async throws -> ProcessResult {
+    func run(executable: URL, arguments: [String], environment: [String: String], limits: ProcessLimits) async throws
+        -> ProcessResult
+    {
         Issue.record("onboarding tests must not start a process")
         throw ProcessRunnerError.cancelled
     }
@@ -403,13 +420,16 @@ private struct NoProcesses: ProcessRunning {
 
 /// For tests where SSH is switched on: every `ssh` run fails at once.
 private struct FailingProcesses: ProcessRunning {
-    func run(executable: URL, arguments: [String], environment: [String: String], limits: ProcessLimits) async throws -> ProcessResult {
+    func run(executable: URL, arguments: [String], environment: [String: String], limits: ProcessLimits) async throws
+        -> ProcessResult
+    {
         throw ProcessRunnerError.cancelled
     }
 }
 
-private let discovered = DiscoveredRouter(endpoint: try! RouterEndpoint.parse("192.0.2.1"), source: .gateway,
-                                          fingerprint: try! CertificateFingerprint(sha256: Data(repeating: 0xA5, count: 32)))
+private let discovered = DiscoveredRouter(
+    endpoint: try! RouterEndpoint.parse("192.0.2.1"), source: .gateway,
+    fingerprint: try! CertificateFingerprint(sha256: Data(repeating: 0xA5, count: 32)))
 
 @MainActor @Test func liveSignInMapsTheRouterAnswers() async {
     for (code, expected) in [(-32000, OnboardingSignIn.wrongPassword), (-32003, .paused)] {
@@ -435,7 +455,9 @@ private let discovered = DiscoveredRouter(endpoint: try! RouterEndpoint.parse("1
     #expect(profile?.username == "root")
     #expect(profile?.setupComplete == false)
     #expect(environment.model.needsSetup)
-    #expect(await router.methods.prefix(2) == ["challenge", "login"])
+    let methods = await router.methods
+    #expect(methods.prefix(3) == ["challenge", "challenge", "login"])
+    #expect(methods.contains("logout"))
 
     #expect(await services.finish(name: "Home"))
     #expect(environment.persistence.selectedProfile?.setupComplete == true)
@@ -459,7 +481,8 @@ private let discovered = DiscoveredRouter(endpoint: try! RouterEndpoint.parse("1
 }
 
 @MainActor @Test func anUnfinishedProfileIsRemovedAtTheNextLaunch() async throws {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("onboarding-\(UUID().uuidString)", isDirectory: true)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "onboarding-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let credentials = InMemoryCredentialStore()
     let router = ScriptedRouter(loginError: nil)
@@ -483,7 +506,8 @@ private let discovered = DiscoveredRouter(endpoint: try! RouterEndpoint.parse("1
 }
 
 @MainActor @Test func aPinFromARunThatQuitBeforeSignInIsRemovedAtTheNextLaunch() async throws {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("onboarding-\(UUID().uuidString)", isDirectory: true)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "onboarding-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let credentials = InMemoryCredentialStore()
     let router = ScriptedRouter(loginError: nil)
@@ -512,7 +536,8 @@ private let discovered = DiscoveredRouter(endpoint: try! RouterEndpoint.parse("1
 }
 
 @MainActor @Test func aFinishedRouterOpensTheMainWindowAtLaunch() async throws {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("onboarding-\(UUID().uuidString)", isDirectory: true)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "onboarding-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let router = ScriptedRouter(loginError: nil)
     let environment = liveEnvironment(router, store: AtomicJSONStore(directory: directory))
@@ -532,7 +557,8 @@ private let discovered = DiscoveredRouter(endpoint: try! RouterEndpoint.parse("1
     let mock = AppEnvironment.configured(variables: ["ROUTEWELL_BACKEND": "mock"], persist: false)
     #expect(!mock.launchShowsOnboarding)
     #expect(!mock.model.needsSetup)
-    let firstRunMock = AppEnvironment.configured(variables: ["ROUTEWELL_BACKEND": "mock", "ROUTEWELL_ONBOARDING": "fallback"], persist: false)
+    let firstRunMock = AppEnvironment.configured(
+        variables: ["ROUTEWELL_BACKEND": "mock", "ROUTEWELL_ONBOARDING": "fallback"], persist: false)
     #expect(firstRunMock.launchShowsOnboarding)
     #expect(firstRunMock.onboarding.launchMockScenario == .fallback)
     let empty = FileManager.default.temporaryDirectory.appendingPathComponent("none-\(UUID().uuidString)")
@@ -574,14 +600,17 @@ private let discovered = DiscoveredRouter(endpoint: try! RouterEndpoint.parse("1
     #expect(!services.calls.contains("signIn"))
 
     var skipped: Bool?
-    let other = OnboardingModel(sshStepsWith: MockOnboardingServices(scenario: .found, delay: .zero), host: "192.0.2.1") { skipped = $0 }
+    let other = OnboardingModel(sshStepsWith: MockOnboardingServices(scenario: .found, delay: .zero), host: "192.0.2.1") {
+        skipped = $0
+    }
     other.tertiary()
     await other.settle()
     #expect(skipped == false)
 }
 
 @MainActor @Test func closingTheSSHStepsPutsTheOldSSHSettingsBack() async throws {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("onboarding-ssh-\(UUID().uuidString)", isDirectory: true)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "onboarding-ssh-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let environment = liveEnvironment(ScriptedRouter(loginError: nil), sshDirectory: directory, processRunner: FailingProcesses())
     await environment.waitUntilReady()
@@ -601,8 +630,10 @@ private let discovered = DiscoveredRouter(endpoint: try! RouterEndpoint.parse("1
     let sheet = LiveOnboardingServices(environment: environment)
     sheet.probeTimeout = .milliseconds(200)
     #expect(sheet.sshPort == 2222)
-    let key = ChosenSSHKey(url: URL(fileURLWithPath: "/Users/example/.ssh/new"), bookmark: nil, inspection: .usable(kind: "ED25519"))
-    let hostKey = try #require(SSHHostKeyCandidate(keyLine: "192.0.2.1 ssh-ed25519 \(Data(repeating: 0x11, count: 32).base64EncodedString())"))
+    let key = ChosenSSHKey(
+        url: URL(fileURLWithPath: "/Users/example/.ssh/new"), bookmark: nil, inspection: .usable(kind: "ED25519"))
+    let hostKey = try #require(
+        SSHHostKeyCandidate(keyLine: "192.0.2.1 ssh-ed25519 \(Data(repeating: 0x11, count: 32).base64EncodedString())"))
     _ = await sheet.enableSSH(key: key, hostKey: hostKey, host: "192.0.2.1")
     #expect(environment.persistence.selectedProfile?.ssh?.enabled == true)
     #expect(environment.persistence.selectedProfile?.ssh?.port == 2222)
@@ -615,7 +646,8 @@ private let discovered = DiscoveredRouter(endpoint: try! RouterEndpoint.parse("1
 }
 
 @MainActor @Test func skippingAfterAPortChangePutsTheOldPortAndHostKeyBack() async throws {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("onboarding-port-\(UUID().uuidString)", isDirectory: true)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "onboarding-port-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let environment = liveEnvironment(ScriptedRouter(loginError: nil), sshDirectory: directory, processRunner: FailingProcesses())
     await environment.waitUntilReady()
@@ -638,8 +670,10 @@ private let discovered = DiscoveredRouter(endpoint: try! RouterEndpoint.parse("1
     #expect(environment.persistence.selectedProfile?.ssh?.port == 2222)
     #expect(environment.persistence.selectedProfile?.ssh?.enabled == false)
 
-    let key = ChosenSSHKey(url: URL(fileURLWithPath: "/Users/example/.ssh/new"), bookmark: nil, inspection: .usable(kind: "ED25519"))
-    let hostKey = try #require(SSHHostKeyCandidate(keyLine: "192.0.2.1 ssh-ed25519 \(Data(repeating: 0x11, count: 32).base64EncodedString())"))
+    let key = ChosenSSHKey(
+        url: URL(fileURLWithPath: "/Users/example/.ssh/new"), bookmark: nil, inspection: .usable(kind: "ED25519"))
+    let hostKey = try #require(
+        SSHHostKeyCandidate(keyLine: "192.0.2.1 ssh-ed25519 \(Data(repeating: 0x11, count: 32).base64EncodedString())"))
     _ = await steps.enableSSH(key: key, hostKey: hostKey, host: "192.0.2.1")
     #expect(environment.persistence.selectedProfile?.ssh?.port == 2222)
     #expect(try await environment.sshSetup.hostKeys.storedKeyLine(host: "192.0.2.1", port: 2222) != nil)

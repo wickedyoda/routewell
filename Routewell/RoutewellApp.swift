@@ -3,7 +3,8 @@ import SwiftUI
 @main
 struct RoutewellApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var environment = AppEnvironment.configured(persist: ProcessInfo.processInfo.environment["ROUTEWELL_TESTING"] != "1")
+    @State private var environment = AppEnvironment.configured(
+        persist: ProcessInfo.processInfo.environment["ROUTEWELL_TESTING"] != "1")
 
     var body: some Scene {
         @Bindable var model = environment.model
@@ -14,6 +15,7 @@ struct RoutewellApp: App {
                 .onAppear {
                     delegate.persistence = environment.persistence
                     delegate.clients = environment.clients
+                    delegate.closeSession = { await environment.closeLiveSession() }
                 }
         }
         .defaultSize(width: 1180, height: 760)
@@ -28,6 +30,7 @@ struct RoutewellApp: App {
                 .onAppear {
                     delegate.persistence = environment.persistence
                     delegate.clients = environment.clients
+                    delegate.closeSession = { await environment.closeLiveSession() }
                 }
         }
         .windowResizability(.contentSize)

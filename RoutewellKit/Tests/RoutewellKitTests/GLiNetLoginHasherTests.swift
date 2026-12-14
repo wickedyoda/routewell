@@ -1,4 +1,5 @@
 import Testing
+
 @testable import RoutewellKit
 
 @Test func loginHashMD5MatchesIndependentlyComputedDigest() throws {
@@ -43,7 +44,10 @@ import Testing
     // expected = printf '%s' "root:$1$37784Ahz$A31O0f9qcaTa0YHB3ctJK.:DhBsQ0VDGDiFrbWE0e0fmN5uW7Aql0Zq" | shasum -a 512
     let challenge = GLiNetChallenge(alg: 1, salt: "37784Ahz", nonce: "DhBsQ0VDGDiFrbWE0e0fmN5uW7Aql0Zq", hashMethod: "sha512")
     let hash = try GLiNetLoginHasher.loginHash(username: "root", password: "correct horse", challenge: challenge)
-    #expect(hash == "6d960e3f9ce10ba5c31e70c59b21094ca398b377ea7f6f9eaf51b0084c7172d33ec75d1a84480e581024236ea69be1cd570517230248d033d860106958513a39")
+    #expect(
+        hash
+            == "6d960e3f9ce10ba5c31e70c59b21094ca398b377ea7f6f9eaf51b0084c7172d33ec75d1a84480e581024236ea69be1cd570517230248d033d860106958513a39"
+    )
 }
 
 @Test func loginHashSaltIsTrimmedOfDollarSignsAndNewlines() throws {
@@ -75,4 +79,14 @@ import Testing
     #expect(throws: GLiNetRPCError.malformedResponse) {
         try GLiNetChallenge(result: result)
     }
+}
+
+@Test func passwordCipherAndLoginHashComposeLikeTheOneStepHash() throws {
+    let challenge = GLiNetChallenge(alg: 1, salt: "37784Ahz", nonce: "DhBsQ0VDGDiFrbWE0e0fmN5uW7Aql0Zq", hashMethod: "sha256")
+    let cipher = try GLiNetLoginHasher.passwordCipher(password: "correct horse", challenge: challenge)
+    #expect(cipher == "$1$37784Ahz$A31O0f9qcaTa0YHB3ctJK.")
+    let hash = try GLiNetLoginHasher.loginHash(username: "root", cipher: cipher, challenge: challenge)
+    #expect(hash == "3cab18de223f54b1a5530a125fe0e6da964e1afe7d38ba44ddea193c809bef66")
+    let oneStep = try GLiNetLoginHasher.loginHash(username: "root", password: "correct horse", challenge: challenge)
+    #expect(hash == oneStep)
 }

@@ -7,18 +7,28 @@ extension AppEnvironment {
     /// prompted for here; it comes back as `untrustedServer`.
     func onboardingSignIn(endpoint: RouterEndpoint, password: String) async throws -> RouterProbe {
         let transport = transportFactory(trust.store)
-        let rpc = GLiNetRPCClient(endpoint: endpoint, username: SSHSettings().user, password: { password },
-                                  transport: transport, log: logging.eventLog)
-        let backend = LiveRouterBackend(configuration: LiveBackendConfiguration(routerEndpoint: endpoint), rpc: rpc, adGuard: nil,
-                                        trustStore: trust.store, trustPrompt: RefusingTrustPrompt(), log: logging.eventLog)
-        return try await backend.probe()
+        let rpc = GLiNetRPCClient(
+            endpoint: endpoint, username: SSHSettings().user, password: { password },
+            transport: transport, log: logging.eventLog)
+        let backend = LiveRouterBackend(
+            configuration: LiveBackendConfiguration(routerEndpoint: endpoint), rpc: rpc, adGuard: nil,
+            trustStore: trust.store, trustPrompt: RefusingTrustPrompt(), log: logging.eventLog)
+        do {
+            let probe = try await backend.probe()
+            await rpc.logout()
+            return probe
+        } catch {
+            await rpc.logout()
+            throw error
+        }
     }
 
     /// Saves the signed-in router, still unfinished, and starts its session,
     /// so the SSH steps can probe through it. `needsSetup` stays true.
     func saveOnboardedProfile(name: String, endpoint: RouterEndpoint, password: Data) async -> UUID? {
-        let profile = RouterProfile(name: name, liveEndpoint: endpoint, username: SSHSettings().user,
-                                    adGuard: AdGuardSettings(), setupComplete: false)
+        let profile = RouterProfile(
+            name: name, liveEndpoint: endpoint, username: SSHSettings().user,
+            adGuard: AdGuardSettings(), setupComplete: false)
         guard await persistence.addLiveProfile(profile, password: password) else { return nil }
         reconnectLiveSession()
         await waitUntilReady()

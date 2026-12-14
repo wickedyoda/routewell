@@ -13,8 +13,10 @@ final class LoggingController {
         self.eventLog = eventLog
     }
 
-    func record(level: LogEvent.Level = .info, kind: LogEvent.Kind, message: String,
-                fields: [String: String] = [:]) {
+    func record(
+        level: LogEvent.Level = .info, kind: LogEvent.Kind, message: String,
+        fields: [String: String] = [:]
+    ) {
         let event = LogEvent(level: level, kind: kind, message: message, fields: fields)
         Task { [weak self] in
             guard let self else { return }
@@ -32,4 +34,10 @@ final class LoggingController {
     }
 
     func export() async throws -> Data { try LogRedactor.export(await eventLog.events()) }
+
+    /// The zip Settings › General › Export Logs… saves: this session's
+    /// redacted events and the app facts.
+    func exportBundle(appInfo: [String: String]) async throws -> Data {
+        try LogBundle.zip(events: await eventLog.events(), appInfo: appInfo, now: .now)
+    }
 }

@@ -7,9 +7,13 @@ extension AppEnvironment {
     /// clients, so they test the saved address and Keychain passwords, not the
     /// running session. A certificate prompt shows on `trustPromptController`,
     /// the Settings window's own. `onProbe` gets what the router reported.
-    func connectionTest(trustPromptController: TrustPromptController,
-                        onProbe: @escaping @MainActor (RouterProbe) -> Void) -> ConnectionTest? {
-        guard model.mode == .live, let profile = persistence.selectedProfile, let endpoint = profile.liveEndpoint else { return nil }
+    func connectionTest(
+        trustPromptController: TrustPromptController,
+        onProbe: @escaping @MainActor (RouterProbe) -> Void
+    ) -> ConnectionTest? {
+        guard model.mode == .live, let profile = persistence.selectedProfile, let endpoint = profile.liveEndpoint else {
+            return nil
+        }
         let credentials = self.credentials
         let routerCredential = profile.credential
         let adGuardCredential = CredentialReference(profileID: profile.id, endpoint: profile.endpoint, kind: .adGuardPassword)
@@ -19,8 +23,9 @@ extension AppEnvironment {
         let adGuardSettings = profile.adGuard
         return ConnectionTest(
             router: { [weak self] in
-                await self?.checkRouter(endpoint: endpoint, username: username, password: routerPassword,
-                                        trustPromptController: trustPromptController, onProbe: onProbe) ?? .failed(.noResponse)
+                await self?.checkRouter(
+                    endpoint: endpoint, username: username, password: routerPassword,
+                    trustPromptController: trustPromptController, onProbe: onProbe) ?? .failed(.noResponse)
             },
             sshEnabled: profile.ssh?.enabled == true,
             ssh: { [weak self] in await self?.reprobeSSH() ?? SSHProbeResult(capability: Capability()) },
@@ -28,9 +33,10 @@ extension AppEnvironment {
             adGuardEnabled: { [weak self] in await self?.adGuardHomeEnabled() ?? .unknown },
             adGuardStatus: { [weak self] in
                 guard let self, let adGuardSettings else { return .noResponse }
-                return await self.checkAdGuardStatus(endpoint: endpoint, username: username, settings: adGuardSettings,
-                                                      routerPassword: routerPassword, adGuardPassword: adGuardPassword,
-                                                      trustPromptController: trustPromptController)
+                return await self.checkAdGuardStatus(
+                    endpoint: endpoint, username: username, settings: adGuardSettings,
+                    routerPassword: routerPassword, adGuardPassword: adGuardPassword,
+                    trustPromptController: trustPromptController)
             }
         )
     }
@@ -62,14 +68,18 @@ extension AppEnvironment {
     }
 
     /// Signs in, then times one more `system get_info`: the round trip.
-    private func checkRouter(endpoint: RouterEndpoint, username: String, password: @escaping @Sendable () async throws -> String,
-                             trustPromptController: TrustPromptController,
-                             onProbe: @MainActor (RouterProbe) -> Void) async -> RouterCheck {
+    private func checkRouter(
+        endpoint: RouterEndpoint, username: String, password: @escaping @Sendable () async throws -> String,
+        trustPromptController: TrustPromptController,
+        onProbe: @MainActor (RouterProbe) -> Void
+    ) async -> RouterCheck {
         let transport = transportFactory(trust.store)
-        let rpc = GLiNetRPCClient(endpoint: endpoint, username: username, password: password, transport: transport, log: logging.eventLog)
-        let backend = LiveRouterBackend(configuration: LiveBackendConfiguration(routerEndpoint: endpoint), rpc: rpc, adGuard: nil,
-                                        trustStore: trust.store, trustPrompt: TrustPromptAdapter(controller: trustPromptController),
-                                        log: logging.eventLog)
+        let rpc = GLiNetRPCClient(
+            endpoint: endpoint, username: username, password: password, transport: transport, log: logging.eventLog)
+        let backend = LiveRouterBackend(
+            configuration: LiveBackendConfiguration(routerEndpoint: endpoint), rpc: rpc, adGuard: nil,
+            trustStore: trust.store, trustPrompt: TrustPromptAdapter(controller: trustPromptController),
+            log: logging.eventLog)
         do {
             _ = try await backend.probe()
             let clock = ContinuousClock()
@@ -77,10 +87,13 @@ extension AppEnvironment {
             let probe = try await backend.probe()
             let check = RouterCheck.responded(after: clock.now - start)
             onProbe(probe)
+            await rpc.logout()
             return check
         } catch let error as GLiNetRPCError {
+            await rpc.logout()
             return .failed(ConnectionCheckFailure(error))
         } catch {
+            await rpc.logout()
             return .failed(.noResponse)
         }
     }
@@ -89,36 +102,47 @@ extension AppEnvironment {
     /// router's own login, a throwaway `GLiNetRPCClient` signs in first, so an
     /// untrusted router certificate is asked about here; `AdGuardClient`
     /// would only see that login fail as `credentialUnavailable`.
-    private func checkAdGuardStatus(endpoint: RouterEndpoint, username: String, settings: AdGuardSettings,
-                                    routerPassword: @escaping @Sendable () async throws -> String,
-                                    adGuardPassword: @escaping @Sendable () async throws -> String,
-                                    trustPromptController: TrustPromptController) async -> ConnectionCheckFailure? {
+    private func checkAdGuardStatus(
+        endpoint: RouterEndpoint, username: String, settings: AdGuardSettings,
+        routerPassword: @escaping @Sendable () async throws -> String,
+        adGuardPassword: @escaping @Sendable () async throws -> String,
+        trustPromptController: TrustPromptController
+    ) async -> ConnectionCheckFailure? {
         let transport = transportFactory(trust.store)
         let baseURL = Self.adGuardBaseURL(host: endpoint.host, settings: settings)
         let adGuardPort = baseURL.port ?? (settings.useHTTPS ? 443 : 80)
+        var routerLogin: GLiNetRPCClient?
         let provider: any AdGuardCredentialProvider
         if settings.useRouterCredentials {
-            let rpc = GLiNetRPCClient(endpoint: endpoint, username: username, password: routerPassword, transport: transport, log: logging.eventLog)
+            let rpc = GLiNetRPCClient(
+                endpoint: endpoint, username: username, password: routerPassword, transport: transport, log: logging.eventLog)
             do {
-                try await establishTrustedSession(rpc, host: endpoint.host, port: endpoint.port, trustPromptController: trustPromptController)
+                try await establishTrustedSession(
+                    rpc, host: endpoint.host, port: endpoint.port, trustPromptController: trustPromptController)
             } catch let error as GLiNetRPCError {
                 return ConnectionCheckFailure(error)
             } catch {
                 return .noResponse
             }
+            routerLogin = rpc
             provider = RouterTokenAdGuardCredentials(session: rpc)
         } else {
             provider = BasicAdGuardCredentials(username: settings.username, password: adGuardPassword)
         }
         let client = AdGuardClient(baseURL: baseURL, credentials: provider, transport: transport, log: logging.eventLog)
         do {
-            _ = try await requestAdGuardStatus(client, host: baseURL.host ?? endpoint.host, port: adGuardPort, trustPromptController: trustPromptController)
+            _ = try await requestAdGuardStatus(
+                client, host: baseURL.host ?? endpoint.host, port: adGuardPort, trustPromptController: trustPromptController)
+            await routerLogin?.logout()
             return nil
         } catch let error as AdGuardClientError {
+            await routerLogin?.logout()
             return ConnectionCheckFailure(error)
         } catch let error as GLiNetRPCError {
+            await routerLogin?.logout()
             return ConnectionCheckFailure(error)
         } catch {
+            await routerLogin?.logout()
             return .noResponse
         }
     }
@@ -135,7 +159,8 @@ extension AppEnvironment {
         } catch GLiNetRPCError.transport(.untrustedServer(let decision)) {
             let approved = await trustPromptController.present(TrustPromptRequest(host: host, port: port, decision: decision))
             guard approved else { throw GLiNetRPCError.transport(.untrustedServer(decision)) }
-            await trust.approve(TrustedEndpoint(host: host, port: port, fingerprint: decision.leafFingerprint, approvedAt: Date()))
+            await trust.approve(
+                TrustedEndpoint(host: host, port: port, fingerprint: decision.leafFingerprint, approvedAt: Date()))
             _ = try await rpc.sessionID()
         }
     }
@@ -151,7 +176,8 @@ extension AppEnvironment {
         } catch AdGuardClientError.transport(.untrustedServer(let decision)) {
             let approved = await trustPromptController.present(TrustPromptRequest(host: host, port: port, decision: decision))
             guard approved else { throw AdGuardClientError.transport(.untrustedServer(decision)) }
-            await trust.approve(TrustedEndpoint(host: host, port: port, fingerprint: decision.leafFingerprint, approvedAt: Date()))
+            await trust.approve(
+                TrustedEndpoint(host: host, port: port, fingerprint: decision.leafFingerprint, approvedAt: Date()))
             return try await client.status()
         }
     }

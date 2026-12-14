@@ -1,10 +1,11 @@
 import Foundation
 
-/// A GL.iNet JSON-RPC client: login (challenge → hash → login), authenticated
-/// `call`s, and `alive` keep-alives, all over the `/rpc` endpoint.
+/// A GL.iNet JSON-RPC client: login (challenge → crypt → challenge → digest →
+/// login), authenticated `call`s, and `logout` to release the router session.
+/// All over the `/rpc` endpoint.
 ///
 /// Concurrency: login is shared. When several callers need a session at
-/// once, only one `challenge`/`login` round trip happens; the rest await the
+/// once, only one `challenge`/`login` sequence happens; the rest await the
 /// same in-flight login. A read that fails with `-32000` (access denied) is
 /// retried exactly once, after re-logging in.
 public actor GLiNetRPCClient: RouterSessionTokenProvider {
@@ -66,8 +67,7 @@ public actor GLiNetRPCClient: RouterSessionTokenProvider {
     /// Recorder-only read. The normal call path authenticates and retries;
     /// a method-not-found becomes a JSON error fixture instead of disappearing.
     public func recordRead(_ call: GLiNetRPCCall) async -> JSONValue {
-        do { return try await self.call(call) }
-        catch GLiNetRPCError.methodNotFound {
+        do { return try await self.call(call) } catch GLiNetRPCError.methodNotFound {
             return .object(["error": .object(["code": .number(-32601), "message": .string("Method not found")])])
         } catch GLiNetRPCError.accessDenied {
             return .object(["error": .object(["category": .string("authentication")])])
@@ -88,8 +88,25 @@ public actor GLiNetRPCClient: RouterSessionTokenProvider {
         return try await task.value
     }
 
+    /// The router keeps at most five login sessions and a session can outlive
+    /// the app by days, so a client that is being discarded releases its slot
+    /// instead of leaving it to expire. Best-effort: a failed logout is logged
+    /// and not thrown.
+    public func logout() async {
+        guard let current = sid else { return }
+        sid = nil
+        _ = try? await performRPC(
+            name: "logout", method: "logout",
+            params: .object(["sid": .string(current)])
+        )
+    }
+
     private func performLogin() async throws -> String {
-        let challenge = try await requestChallenge()
+        // Two challenges. The router's nonce is short-lived (about a second)
+        // while sha256/sha512 crypt is deliberately slow, so the crypt is
+        // computed against the first challenge's salt and the digest is made
+        // from a second, fresh nonce taken after the crypt has finished.
+        let first = try await requestChallenge()
 
         let password: String
         do {
@@ -100,7 +117,14 @@ public actor GLiNetRPCClient: RouterSessionTokenProvider {
             throw GLiNetRPCError.credentialUnavailable(.unexpected)
         }
 
-        let hash = try GLiNetLoginHasher.loginHash(username: username, password: password, challenge: challenge)
+        var cipher = try GLiNetLoginHasher.passwordCipher(password: password, challenge: first)
+        let fresh = try await requestChallenge()
+        // A router that rotates its salt between challenges invalidates the
+        // cached crypt; recompute rather than send a hash it will refuse.
+        if fresh.salt != first.salt || fresh.alg != first.alg {
+            cipher = try GLiNetLoginHasher.passwordCipher(password: password, challenge: fresh)
+        }
+        let hash = try GLiNetLoginHasher.loginHash(username: username, cipher: cipher, challenge: fresh)
         let newSID = try await requestLogin(hash: hash)
         sid = newSID
         return newSID
@@ -232,7 +256,8 @@ public actor GLiNetRPCClient: RouterSessionTokenProvider {
         case .success(let bytes):
             await log.record(LogEvent(level: .info, kind: .transport, message: "rpc \(name) ok \(bytes) bytes"))
         case .failure(let error):
-            await log.record(LogEvent(level: .warning, kind: .transport, message: "rpc \(name) failed \(Self.failureLabel(error))"))
+            await log.record(
+                LogEvent(level: .warning, kind: .transport, message: "rpc \(name) failed \(Self.failureLabel(error))"))
         }
     }
 

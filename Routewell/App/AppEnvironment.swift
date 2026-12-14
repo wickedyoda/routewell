@@ -1,9 +1,10 @@
-import Foundation
 import AppKit
+import Foundation
 import Observation
 import RoutewellKit
+
 #if DEBUG
-import RoutewellMock
+    import RoutewellMock
 #endif
 
 @MainActor @Observable
@@ -30,8 +31,8 @@ final class AppEnvironment {
     /// Settings › Router.
     @ObservationIgnored private(set) lazy var liveRouterSettings = LiveRouterSettingsServices(environment: self)
     #if DEBUG
-    /// Keeps the mock scenarios while the Settings window opens and closes.
-    @ObservationIgnored private(set) lazy var mockRouterSettings = MockRouterSettingsServices(environment: self)
+        /// Keeps the mock scenarios while the Settings window opens and closes.
+        @ObservationIgnored private(set) lazy var mockRouterSettings = MockRouterSettingsServices(environment: self)
     #endif
     /// Decided before bootstrap from the files on disk, so the right window
     /// opens at launch and the main window never flashes before onboarding.
@@ -47,17 +48,17 @@ final class AppEnvironment {
     let transportFactory: (any EndpointTrustStore) -> any HTTPTransport
     var setup: Task<Void, Never>?
     #if DEBUG
-    var mockBackend: MockRouterBackend?
-    var mockClientsScenario: MockClientsService.Scenario = .newDevices
-    var mockClientActionsMechanism: ClientActionMechanism? = .ssh
-    var mockSQMBehavior: MockRouterService.SQMBehavior = .unavailable
-    var mockFirmwareBehavior: MockRouterService.FirmwareBehavior = .unableToCheck
-    var mockSSHScenario: MockSSHService.Scenario = .populated
-    var mockWiFiScenario: MockWiFiService.Scenario = .today
-    var mockWiFiApplyScenario: MockWiFiService.ApplyScenario = .success
-    var mockAdGuardScenario: MockAdGuardScenario = .running
-    /// The "Empty" Query Log: AdGuard Home answers with no entries.
-    var mockQueryLogEmpty = false
+        var mockBackend: MockRouterBackend?
+        var mockClientsScenario: MockClientsService.Scenario = .newDevices
+        var mockClientActionsMechanism: ClientActionMechanism? = .ssh
+        var mockSQMBehavior: MockRouterService.SQMBehavior = .unavailable
+        var mockFirmwareBehavior: MockRouterService.FirmwareBehavior = .unableToCheck
+        var mockSSHScenario: MockSSHService.Scenario = .populated
+        var mockWiFiScenario: MockWiFiService.Scenario = .today
+        var mockWiFiApplyScenario: MockWiFiService.ApplyScenario = .success
+        var mockAdGuardScenario: MockAdGuardScenario = .running
+        /// The "Empty" Query Log: AdGuard Home answers with no entries.
+        var mockQueryLogEmpty = false
     #endif
     /// Set when `transportFactory` was actually called. Tests use this to
     /// prove mock mode never constructs a live transport.
@@ -66,16 +67,18 @@ final class AppEnvironment {
     static let mockProfiles = ["Home mock", "Travel mock"]
     static let mockScenarios = ["healthy", "partial", "offline", "stale", "slow"]
 
-    init(model: AppModel, backend: (any RouterBackend)?, store: AtomicJSONStore? = nil,
-         credentials: any CredentialStore = InMemoryCredentialStore(),
-         registry: DeviceRegistry? = nil,
-         presence: PresenceLog? = nil,
-         sshDirectory: URL? = nil,
-         hostKeyScanner: any SSHHostKeyScanning = LiveSSHHostKeyScanner(),
-         processRunner: any ProcessRunning = ProcessRunner(),
-         dataDirectory: URL? = nil,
-         launchShowsOnboarding: Bool? = nil,
-         transportFactory: @escaping (any EndpointTrustStore) -> any HTTPTransport = { URLSessionTransport(trustStore: $0) }) {
+    init(
+        model: AppModel, backend: (any RouterBackend)?, store: AtomicJSONStore? = nil,
+        credentials: any CredentialStore = InMemoryCredentialStore(),
+        registry: DeviceRegistry? = nil,
+        presence: PresenceLog? = nil,
+        sshDirectory: URL? = nil,
+        hostKeyScanner: any SSHHostKeyScanning = LiveSSHHostKeyScanner(),
+        processRunner: any ProcessRunning = ProcessRunner(),
+        dataDirectory: URL? = nil,
+        launchShowsOnboarding: Bool? = nil,
+        transportFactory: @escaping (any EndpointTrustStore) -> any HTTPTransport = { URLSessionTransport(trustStore: $0) }
+    ) {
         self.model = model
         self.launchShowsOnboarding = launchShowsOnboarding ?? (model.mode == .live)
         self.credentials = credentials
@@ -83,7 +86,9 @@ final class AppEnvironment {
         self.processRunner = processRunner
         // Routewell's own `known_hosts`: Application Support when the app
         // persists, otherwise a fresh temporary folder (previews and tests).
-        let hostKeysDirectory = sshDirectory ?? FileManager.default.temporaryDirectory
+        let hostKeysDirectory =
+            sshDirectory
+            ?? FileManager.default.temporaryDirectory
             .appendingPathComponent("routewell-ssh-\(UUID().uuidString)", isDirectory: true)
         self.sshSetup = SSHSetupController(hostKeys: SSHHostKeyStore(directory: hostKeysDirectory), scanner: hostKeyScanner)
         self.logging = LoggingController(model: model)
@@ -100,15 +105,17 @@ final class AppEnvironment {
         self.persistence = PersistenceController(model: model, store: store, credentials: credentials)
         self.trust = TrustController(atomicStore: store, mode: model.mode)
         // Mock copies stay in memory; live ones use `adguard/<profile>/archive.json`.
-        self.adGuard = AdGuardController(model: model, refresh: refresh,
-                                         store: AdGuardArchiveStore(root: model.mode == .live ? dataDirectory : nil))
+        self.adGuard = AdGuardController(
+            model: model, refresh: refresh,
+            store: AdGuardArchiveStore(root: model.mode == .live ? dataDirectory : nil))
         self.filters = AdGuardFiltersController(adGuard: adGuard)
         self.dns = AdGuardDNSController(adGuard: adGuard)
         // Mock backups stay in memory; live ones use `adguard/<profile>/backups/`.
-        self.instance = AdGuardInstanceController(model: model, adGuard: adGuard, refresh: refresh,
-                                                  store: AdGuardBackupStore(root: model.mode == .live ? dataDirectory : nil))
+        self.instance = AdGuardInstanceController(
+            model: model, adGuard: adGuard, refresh: refresh,
+            store: AdGuardBackupStore(root: model.mode == .live ? dataDirectory : nil))
         #if DEBUG
-        mockBackend = backend as? MockRouterBackend
+            mockBackend = backend as? MockRouterBackend
         #endif
         sshSetup.save = { [weak self] settings in self?.updateSSHSettings(settings) }
         adGuard.profileID = { [weak self] in self?.persistence.selectedProfile?.id }
@@ -124,7 +131,7 @@ final class AppEnvironment {
         wifi.thisMac = { [weak self] in
             guard let self else { return (nil, nil) }
             #if DEBUG
-            if let mock = self.mockBackend?.mockWiFi { return (mock.thisMacOnWiFi, MockWiFiService.thisMac) }
+                if let mock = self.mockBackend?.mockWiFi { return (mock.thisMacOnWiFi, MockWiFiService.thisMac) }
             #endif
             return (self.thisMac.onWiFi, self.thisMac.wifiMAC)
         }
@@ -162,14 +169,15 @@ final class AppEnvironment {
             logging.record(kind: .session, message: "Application session started")
             if let backend, let profile = persistence.selectedProfile {
                 #if DEBUG
-                if store != nil, model.mode == .mock {
-                    let restored = MockRouterBackend(hostname: profile.endpoint == "mock://home" ? "flint-demo" : "travel-demo")
-                    mockBackend = restored
-                    await model.session.switchProfile(profile.name, model: model, refresh: refresh) {
-                        SessionLease(token: $0, backend: restored)
-                    }.value
-                    return
-                }
+                    if store != nil, model.mode == .mock {
+                        let restored = MockRouterBackend(
+                            hostname: profile.endpoint == "mock://home" ? "flint-demo" : "travel-demo")
+                        mockBackend = restored
+                        await model.session.switchProfile(profile.name, model: model, refresh: refresh) {
+                            SessionLease(token: $0, backend: restored)
+                        }.value
+                        return
+                    }
                 #endif
                 await model.session.switchProfile(profile.name, model: model, refresh: refresh) {
                     SessionLease(token: $0, backend: backend)
@@ -177,7 +185,8 @@ final class AppEnvironment {
                 return
             }
             if model.mode == .live, let profile = persistence.selectedProfile, profile.liveEndpoint != nil,
-               let liveBackend = self.makeLiveBackend(for: profile) {
+                let liveBackend = self.makeLiveBackend(for: profile)
+            {
                 await model.session.switchProfile(profile.name, model: model, refresh: refresh) {
                     SessionLease(token: $0, backend: liveBackend)
                 }.value
@@ -192,9 +201,9 @@ final class AppEnvironment {
     /// the app persists, and memory otherwise (previews and tests).
     private static func makeRegistry(mode: BackendMode, store: AtomicJSONStore?) -> DeviceRegistry {
         #if DEBUG
-        if mode == .mock {
-            return DeviceRegistry(store: nil, initial: MockClientsService.seedRegistry(now: .now))
-        }
+            if mode == .mock {
+                return DeviceRegistry(store: nil, initial: MockClientsService.seedRegistry(now: .now))
+            }
         #endif
         return DeviceRegistry(store: mode == .live ? store : nil)
     }
@@ -203,19 +212,20 @@ final class AppEnvironment {
     /// history. Live sessions use `presence.json` when the app persists.
     private static func makePresence(mode: BackendMode, store: AtomicJSONStore?) -> PresenceLog {
         #if DEBUG
-        if mode == .mock {
-            return PresenceLog(store: nil, initial: MockClientsService.seedPresence(now: .now))
-        }
+            if mode == .mock {
+                return PresenceLog(store: nil, initial: MockClientsService.seedPresence(now: .now))
+            }
         #endif
         return PresenceLog(store: mode == .live ? store : nil)
     }
 
     func switchMockProfile(_ profile: String) {
         #if DEBUG
-        guard model.mode == .mock,
-              let saved = persistence.profiles.profiles.first(where: { $0.name == profile }) else { return }
-        persistence.select(saved.id)
-        installMock(profile: saved, scenarioID: model.mockScenarioID)
+            guard model.mode == .mock,
+                let saved = persistence.profiles.profiles.first(where: { $0.name == profile })
+            else { return }
+            persistence.select(saved.id)
+            installMock(profile: saved, scenarioID: model.mockScenarioID)
         #endif
     }
 
@@ -236,31 +246,34 @@ final class AppEnvironment {
 
     private func activateSelectedProfile() {
         #if DEBUG
-        guard model.mode == .mock else { return }
-        if let profile = persistence.selectedProfile {
-            installMock(profile: profile, scenarioID: model.mockScenarioID)
-        } else {
-            model.session.disconnect(model: model, refresh: refresh)
-        }
+            guard model.mode == .mock else { return }
+            if let profile = persistence.selectedProfile {
+                installMock(profile: profile, scenarioID: model.mockScenarioID)
+            } else {
+                Task { await model.session.disconnect(model: model, refresh: refresh) }
+            }
         #endif
     }
 
     func switchMockScenario(_ scenarioID: String) {
         #if DEBUG
-        guard model.mode == .mock, Self.mockScenarios.contains(scenarioID) else { return }
-        model.mockScenarioID = scenarioID
-        let scenario = MockRouterBackend.Scenario(rawValue: scenarioID) ?? .healthy
-        setup = Task { [weak self] in
-            guard let self, let backend = self.mockBackend else { return }
-            await backend.setScenario(scenario)
-            self.refresh.refreshNow()
-        }
+            guard model.mode == .mock, Self.mockScenarios.contains(scenarioID) else { return }
+            model.mockScenarioID = scenarioID
+            let scenario = MockRouterBackend.Scenario(rawValue: scenarioID) ?? .healthy
+            setup = Task { [weak self] in
+                guard let self, let backend = self.mockBackend else { return }
+                await backend.setScenario(scenario)
+                self.refresh.refreshNow()
+            }
         #endif
     }
 
     /// `needsSetup` follows the selected profile: live and finished, or not.
     func updateNeedsSetup() {
-        guard let profile = persistence.selectedProfile else { model.setHasLiveEndpoint(false); return }
+        guard let profile = persistence.selectedProfile else {
+            model.setHasLiveEndpoint(false)
+            return
+        }
         model.setHasLiveEndpoint(profile.liveEndpoint != nil && profile.setupComplete)
     }
 
@@ -271,7 +284,7 @@ final class AppEnvironment {
     func forgetRouter(_ id: UUID) async {
         guard let profile = persistence.profiles.profiles.first(where: { $0.id == id }) else { return }
         if persistence.selectedProfile?.id == id {
-            model.session.disconnect(model: model, refresh: refresh)
+            await model.session.disconnect(model: model, refresh: refresh)
             _ = sshKeyAccess.activate(nil)
         }
         if let endpoint = profile.liveEndpoint {
@@ -305,6 +318,13 @@ final class AppEnvironment {
         }
     }
 
+    /// Closes the active router login session. Called when the app quits so
+    /// the router frees the slot now instead of keeping a dead session until
+    /// it expires.
+    func closeLiveSession() async {
+        await model.session.lease?.backend.close()
+    }
+
     /// Router tab mutations that must reconnect the live session afterwards.
 
     @discardableResult
@@ -334,10 +354,10 @@ final class AppEnvironment {
     /// the mock assistant opens.
     func startSetupAgain() async {
         #if DEBUG
-        if model.mode == .mock {
-            onboarding.startMock(.found)
-            return
-        }
+            if model.mode == .mock {
+                onboarding.startMock(.found)
+                return
+            }
         #endif
         if let profile = persistence.selectedProfile, profile.liveEndpoint != nil {
             await forgetRouter(profile.id)
@@ -403,7 +423,8 @@ final class AppEnvironment {
             if adGuardSettings.useRouterCredentials {
                 provider = RouterTokenAdGuardCredentials(session: rpc)
             } else {
-                let adGuardCredential = CredentialReference(profileID: profile.id, endpoint: profile.endpoint, kind: .adGuardPassword)
+                let adGuardCredential = CredentialReference(
+                    profileID: profile.id, endpoint: profile.endpoint, kind: .adGuardPassword)
                 provider = BasicAdGuardCredentials(username: adGuardSettings.username) {
                     try await Self.readPassword(credentials, adGuardCredential)
                 }
@@ -432,10 +453,12 @@ final class AppEnvironment {
             persistence.updateSSHSettings(refreshed)
         }
         guard let settings = profile.ssh, settings.enabled, let identity = settings.identity,
-              identity != .agent || sshSetup.agentAllowed,
-              let target = try? SSHTarget(host: host, port: settings.port, user: settings.user) else { return nil }
-        let connection = SSHConnection(target: target, identity: identity,
-                                       agentSocket: identity == .agent ? SSHAgentLocator.socket() : nil)
+            identity != .agent || sshSetup.agentAllowed,
+            let target = try? SSHTarget(host: host, port: settings.port, user: settings.user)
+        else { return nil }
+        let connection = SSHConnection(
+            target: target, identity: identity,
+            agentSocket: identity == .agent ? SSHAgentLocator.socket() : nil)
         return LiveSSHCommandRunner(connection: connection, hostKeys: sshSetup.hostKeys, processes: processRunner)
     }
 
@@ -457,31 +480,38 @@ final class AppEnvironment {
         persist: Bool = false,
         transportFactory: @escaping (any EndpointTrustStore) -> any HTTPTransport = { URLSessionTransport(trustStore: $0) }
     ) -> AppEnvironment {
-        let store: AtomicJSONStore? = persist ? AtomicJSONStore(directory:
-            URL.applicationSupportDirectory.appendingPathComponent("Routewell", isDirectory: true)) : nil
+        let store: AtomicJSONStore? =
+            persist
+            ? AtomicJSONStore(
+                directory:
+                    URL.applicationSupportDirectory.appendingPathComponent("Routewell", isDirectory: true)) : nil
         let credentials: any CredentialStore = persist ? KeychainCredentialStore() : InMemoryCredentialStore()
-        let sshDirectory: URL? = persist ? URL.applicationSupportDirectory
-            .appendingPathComponent("Routewell", isDirectory: true).appendingPathComponent("ssh", isDirectory: true) : nil
+        let sshDirectory: URL? =
+            persist
+            ? URL.applicationSupportDirectory
+                .appendingPathComponent("Routewell", isDirectory: true).appendingPathComponent("ssh", isDirectory: true) : nil
         #if DEBUG
-        let allowsMock = true
+            let allowsMock = true
         #else
-        let allowsMock = false
+            let allowsMock = false
         #endif
         let mode = BackendMode.resolve(variables["ROUTEWELL_BACKEND"], allowsMock: allowsMock)
         #if DEBUG
-        if mode == .mock {
-            let mockScenario = variables["ROUTEWELL_ONBOARDING"].flatMap(MockOnboardingScenario.init(rawValue:))
-            let environment = AppEnvironment(model: AppModel(mode: mode), backend: MockRouterBackend(), store: store, credentials: credentials,
-                                             launchShowsOnboarding: mockScenario != nil)
-            environment.onboarding.launchMockScenario = mockScenario
-            return environment
-        }
+            if mode == .mock {
+                let mockScenario = variables["ROUTEWELL_ONBOARDING"].flatMap(MockOnboardingScenario.init(rawValue:))
+                let environment = AppEnvironment(
+                    model: AppModel(mode: mode), backend: MockRouterBackend(), store: store, credentials: credentials,
+                    launchShowsOnboarding: mockScenario != nil)
+                environment.onboarding.launchMockScenario = mockScenario
+                return environment
+            }
         #endif
         let directory = URL.applicationSupportDirectory.appendingPathComponent("Routewell", isDirectory: true)
         let launchShowsOnboarding = !persist || Self.peekNeedsSetup(in: directory)
-        return AppEnvironment(model: AppModel(mode: mode), backend: nil, store: store, credentials: credentials,
-                              sshDirectory: sshDirectory, dataDirectory: persist ? directory : nil,
-                              launchShowsOnboarding: launchShowsOnboarding, transportFactory: transportFactory)
+        return AppEnvironment(
+            model: AppModel(mode: mode), backend: nil, store: store, credentials: credentials,
+            sshDirectory: sshDirectory, dataDirectory: persist ? directory : nil,
+            launchShowsOnboarding: launchShowsOnboarding, transportFactory: transportFactory)
     }
 }
 

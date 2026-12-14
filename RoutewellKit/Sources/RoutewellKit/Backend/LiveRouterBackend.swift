@@ -99,8 +99,10 @@ public actor LiveRouterBackend: RouterBackend, FixtureRecordableBackend, AdGuard
         self.wifi = LiveWiFiService(rpc: rpc, runner: sshRunner, clock: clock)
         // One gate per router, shared by every write this backend runs.
         let gate = MutationGate()
-        self.wifiControl = WiFiApplyExecutor(transport: LiveWiFiApplyTransport(rpc: rpc, runner: sshRunner), gate: gate, clock: clock, log: log)
-        self.clientActions = sshRunner.map { SSHClientActions(runner: $0, gate: gate, clock: clock) } ?? SSHRequiredClientActions()
+        self.wifiControl = WiFiApplyExecutor(
+            transport: LiveWiFiApplyTransport(rpc: rpc, runner: sshRunner), gate: gate, clock: clock, log: log)
+        self.clientActions =
+            sshRunner.map { SSHClientActions(runner: $0, gate: gate, clock: clock) } ?? SSHRequiredClientActions()
         self.ssh = sshRunner.map { LiveSSHService(runner: $0, clock: clock) }
         self.overviewService = LiveOverviewService(
             configuration: configuration, rpc: rpc, adGuard: adGuard,
@@ -126,6 +128,14 @@ public actor LiveRouterBackend: RouterBackend, FixtureRecordableBackend, AdGuard
 
     // MARK: RouterBackend
 
+    /// Ends this backend's router login session. The router's session table
+    /// is small (five slots, and a session can outlive the app by days), so
+    /// a lease that is being replaced logs out rather than leaving its slot
+    /// occupied.
+    public func close() async {
+        await rpc.logout()
+    }
+
     public func overview() async throws -> OverviewRefreshResult {
         try await overviewService.overview()
     }
@@ -144,10 +154,13 @@ public actor LiveRouterBackend: RouterBackend, FixtureRecordableBackend, AdGuard
             return try await performProbe()
         } catch let error as GLiNetRPCError {
             guard case .transport(.untrustedServer(let decision)) = error else { throw error }
-            let approved = await trustPrompt.requestTrust(host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port, decision: decision)
+            let approved = await trustPrompt.requestTrust(
+                host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port, decision: decision)
             guard approved else { throw error }
             try await trustStore.approve(
-                TrustedEndpoint(host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port, fingerprint: decision.leafFingerprint, approvedAt: clock())
+                TrustedEndpoint(
+                    host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port,
+                    fingerprint: decision.leafFingerprint, approvedAt: clock())
             )
             return try await performProbe()
         }

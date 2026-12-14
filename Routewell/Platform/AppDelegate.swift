@@ -5,6 +5,9 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     weak var persistence: PersistenceController?
     weak var clients: ClientsController?
+    /// Closes the router login session on quit, so the router frees the slot
+    /// instead of holding a dead session.
+    var closeSession: (@Sendable () async -> Void)?
     /// Opens the main window, or onboarding while setup is not finished.
     var reopen: (() -> Void)?
     private weak var mainWindow: NSWindow?
@@ -17,9 +20,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !observing {
             observing = true
             let center = NotificationCenter.default
-            for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification,
-                         NSWindow.didDeminiaturizeNotification, NSApplication.didHideNotification,
-                         NSApplication.didUnhideNotification] {
+            for name in [
+                NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification,
+                NSWindow.didDeminiaturizeNotification, NSApplication.didHideNotification,
+                NSApplication.didUnhideNotification,
+            ] {
                 center.addObserver(self, selector: #selector(visibilityChanged), name: name, object: nil)
             }
             center.addObserver(self, selector: #selector(windowClosing), name: NSWindow.willCloseNotification, object: nil)
@@ -46,11 +51,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func didWake() { refresh?.setSleeping(false) }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let persistence else { return .terminateNow }
+        let persistence = persistence
         let clients = clients
+        let closeSession = closeSession
         Task {
+            // A slow router must not hold up the quit: the logout is bounded.
+            await Self.bounded({ await closeSession?() }, seconds: 1.5)
             await clients?.flushPresence()
-            await persistence.flush()
+            await persistence?.flush()
+            guard let persistence else {
+                sender.reply(toApplicationShouldTerminate: true)
+                return
+            }
             if persistence.errors.isEmpty {
                 sender.reply(toApplicationShouldTerminate: true)
             } else {
@@ -63,6 +75,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         return .terminateLater
+    }
+
+    /// Runs `work`, giving up after `seconds`.
+    private static func bounded(_ work: @escaping @Sendable () async -> Void, seconds: Double) async {
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await work() }
+            group.addTask { try? await Task.sleep(for: .seconds(seconds)) }
+            await group.next()
+            group.cancelAll()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
