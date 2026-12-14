@@ -83,7 +83,9 @@ is used rather than `zip`, because `zip` drops resource forks and the bundle's
 permissions, which breaks the signature.
 
 Pushing a `v*` tag publishes the same two files as a GitHub release, so a
-download does not expire: `git tag v0.1.0 && git push origin v0.1.0`.
+download does not expire: `git tag v0.1.0 && git push origin v0.1.0`. A tag
+whose name contains `beta` (for example `v0.20.6.beta`) is published as a
+pre-release, so it is not offered as Latest.
 
 The app is ad-hoc signed: it is not notarized, so a download carries the
 quarantine flag. On the Mac that unzips it:
