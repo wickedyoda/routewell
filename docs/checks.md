@@ -98,6 +98,25 @@ open Routewell.app
 Releasing properly needs a Developer ID certificate and `notarytool`; the job
 is the place to add that once the team and profile exist.
 
+## The install file, run by hand
+
+`.github/workflows/install.yml` is a `workflow_dispatch` workflow: Actions →
+**Install file** → **Run workflow**. It builds the same Release app, checks the
+signature, zips it with `ditto`, prints the SHA-256 in the run summary, and
+uploads `Routewell-install-<run id>` (kept 90 days).
+
+Inputs, all optional:
+
+- `version` — sets `MARKETING_VERSION` (digits and dots, e.g. `0.20.8`).
+- `build` — sets `CURRENT_PROJECT_VERSION` (digits, e.g. `14`).
+- `tag` — attach the zip and `.sha256` to this release instead of leaving them
+  as an artifact only; a missing `v*` tag is created at the run's commit, and a
+  tag containing `beta` becomes a pre-release.
+
+It is a direct build, not the gated pipeline: it does not run the checks or the
+test suites, so use the `Tests` workflow (or a tag) when the result has to be
+proven. The file is ad-hoc signed, as above.
+
 ## Adding a dependency
 
 1. Add it in `RoutewellKit/Package.swift` (or the Xcode project) and resolve, so

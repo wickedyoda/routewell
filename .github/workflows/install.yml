@@ -1,0 +1,170 @@
+name: Install file
+
+# Builds a fresh, runnable Routewell.app and zips it on demand. Run it from
+# the Actions tab (or the API) when you want a new install file without
+# pushing a tag: the zip and its .sha256 land on the run's artifacts, and if
+# you name a release tag they are attached to that release too (creating a
+# pre-release for a beta tag).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version for the app, e.g. 0.20.8. Empty keeps the project's MARKETING_VERSION."
+        required: false
+        default: ""
+      build:
+        description: "Build number for the app, e.g. 14. Empty keeps the project's CURRENT_PROJECT_VERSION."
+        required: false
+        default: ""
+      tag:
+        description: "Release tag to attach the file to, e.g. v0.20.8.beta. Empty keeps it as a run artifact only."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Build install file
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      DERIVED_DATA: ${{ github.workspace }}/DerivedData
+      VERSION: ${{ inputs.version }}
+      BUILD_NUMBER: ${{ inputs.build }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # Refuse anything that is not a plain version or tag string before it
+      # reaches xcodebuild or gh.
+      - name: Check the inputs
+        run: |
+          set -euo pipefail
+          case "$VERSION" in
+            "") ;;
+            *[!0-9.]* | .* | *. | *.*.*.*)
+              echo "::error::version must be digits and dots, e.g. 0.20.8"
+              exit 1
+              ;;
+          esac
+          case "$BUILD_NUMBER" in
+            "") ;;
+            *[!0-9]*)
+              echo "::error::build must be digits, e.g. 14"
+              exit 1
+              ;;
+          esac
+          case "$RELEASE_TAG" in
+            "") ;;
+            v*[!0-9A-Za-z._-]* | [!v]* | v)
+              echo "::error::tag must look like v0.20.8.beta"
+              exit 1
+              ;;
+          esac
+
+      # Ad-hoc signing: the runner has no development team or profile. Keep the
+      # sandbox entitlements (the app refuses to launch without them) minus the
+      # Keychain access group, which needs a provisioning profile.
+      - name: Prepare CI entitlements
+        run: |
+          cp Routewell/Routewell.entitlements "$RUNNER_TEMP/ci.entitlements"
+          plutil -remove keychain-access-groups "$RUNNER_TEMP/ci.entitlements"
+
+      - name: Build the release app
+        run: |
+          set -euo pipefail
+          # Built as a string, not an array: the runner's bash 3.2 treats an
+          # empty array as unset under `set -u`.
+          overrides=""
+          if [ -n "$VERSION" ]; then overrides="$overrides MARKETING_VERSION=$VERSION"; fi
+          if [ -n "$BUILD_NUMBER" ]; then overrides="$overrides CURRENT_PROJECT_VERSION=$BUILD_NUMBER"; fi
+          # shellcheck disable=SC2086
+          xcodebuild -project Routewell.xcodeproj -scheme Routewell \
+            -configuration Release \
+            -destination 'platform=macOS' \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            -derivedDataPath "$DERIVED_DATA" \
+            CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+            CODE_SIGN_ENTITLEMENTS="$RUNNER_TEMP/ci.entitlements" \
+            $overrides \
+            build
+
+      - name: Check the built app
+        run: |
+          set -euo pipefail
+          app="$DERIVED_DATA/Build/Products/Release/Routewell.app"
+          if [ ! -d "$app" ]; then
+            echo "::error::Routewell.app was not produced"
+            exit 1
+          fi
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo -archs "$app/Contents/MacOS/Routewell"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist"
+
+      - name: Zip the app
+        run: |
+          set -euo pipefail
+          app="$DERIVED_DATA/Build/Products/Release/Routewell.app"
+          short=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")
+          name="Routewell-${short}-${build}-$(git rev-parse --short=7 HEAD).zip"
+          echo "ZIP_NAME=$name" >> "$GITHUB_ENV"
+          # ditto keeps the bundle's resource forks and permissions intact;
+          # `zip` does not, and the signature can break.
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/$name"
+          cd "$RUNNER_TEMP"
+          shasum -a 256 "$name" | tee "$name.sha256"
+          ls -lh "$name"
+          {
+            echo "### Install file"
+            echo ""
+            echo "- App: \`$name\`"
+            echo "- Version: $short ($build)"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- SHA-256: \`$(cut -d' ' -f1 "$name.sha256")\`"
+            echo ""
+            echo "Ad-hoc signed, not notarized. After unzipping: \`xattr -dr com.apple.quarantine Routewell.app\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the install file
+        uses: actions/upload-artifact@v4
+        with:
+          name: Routewell-install-${{ github.run_id }}
+          if-no-files-found: error
+          retention-days: 90
+          path: |
+            ${{ runner.temp }}/Routewell-*.zip
+            ${{ runner.temp }}/Routewell-*.zip.sha256
+
+      # Optional: name a tag and the same two files are attached to a release.
+      # A new beta tag becomes a pre-release, so GitHub does not offer it as
+      # the latest release.
+      - name: Attach the file to the release
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes="Built from $GITHUB_SHA by the Install file workflow."
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG exists; replacing its files."
+          else
+            case "$RELEASE_TAG" in
+              *beta*)
+                gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" \
+                  --target "$GITHUB_SHA" --prerelease --notes "$notes"
+                ;;
+              *)
+                gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" \
+                  --target "$GITHUB_SHA" --notes "$notes"
+                ;;
+            esac
+          fi
+          gh release upload "$RELEASE_TAG" \
+            "$RUNNER_TEMP/$ZIP_NAME" "$RUNNER_TEMP/$ZIP_NAME.sha256" --clobber
