@@ -99,6 +99,29 @@ jobs:
           # The runner's bash is 3.2: no mapfile, so hand the list to xargs.
           git ls-files -z '*.plist' '*.entitlements' | xargs -0 plutil -lint
 
+      - name: Check the documentation links
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+
+          files = ["README.md"] + [os.path.join("docs", f) for f in sorted(os.listdir("docs")) if f.endswith(".md")]
+          bad = []
+          for path in files:
+              with open(path, encoding="utf-8") as fh:
+                  text = fh.read()
+              for match in re.finditer(r"\]\(([^)]+)\)", text):
+                  link = match.group(1).split("#")[0].strip()
+                  if not link or "://" in link or link.startswith("mailto:"):
+                      continue
+                  target = os.path.normpath(os.path.join(os.path.dirname(path), link))
+                  if not os.path.exists(target):
+                      bad.append(f"{path}: {link}")
+          if bad:
+              print("\n".join(bad))
+              sys.exit(1)
+          print(f"Checked {len(files)} markdown file(s): every relative link exists.")
+          PY
+
       - name: Validate the Xcode project
         run: xcodebuild -list -project Routewell.xcodeproj
 

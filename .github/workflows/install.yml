@@ -1,4 +1,5 @@
 name: Install file
+run-name: Install file (${{ github.ref_name }})
 
 # Builds a fresh, runnable Routewell.app and zips it on demand. Run it from
 # the Actions tab (or the API) when you want a new install file without

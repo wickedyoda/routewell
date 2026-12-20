@@ -11,6 +11,7 @@ check stops the run before a compiler is started.
 | `checks` → Scan the history for secrets | No credentials in any commit | Any gitleaks finding |
 | `checks` → Scan dependencies for known vulnerabilities | Locked dependencies have no known advisory | Any OSV match in a `Package.resolved` |
 | `checks` → Validate property lists and entitlements | `Info.plist` and `Routewell.entitlements` parse | `plutil -lint` failure |
+| `checks` → Check the documentation links | Relative links in `README.md` and `docs/` point at real files | A link to a missing file |
 | `checks` → Validate the Xcode project | `Routewell.xcodeproj` opens | `xcodebuild -list` failure |
 | `dependencies` → Dependency review (PRs) | The PR adds no vulnerable dependency | advisory of moderate or worse severity |
 | `build` → Build app zip | The gate and both test jobs passed, and a Release app was produced, signed, and zipped | any earlier failure, unsigned bundle, missing `.app` |
