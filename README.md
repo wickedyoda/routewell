@@ -127,6 +127,11 @@ optional, and you can set up SSH later.
 
 To build Routewell from source, see [Building Routewell](docs/building.md).
 
+For a fresh build without a release, run the **Install file** workflow from the
+[Actions](https://github.com/wickedyoda/routewell/actions/workflows/install.yml)
+tab (Actions → Install file → Run workflow). It zips a Release build and leaves
+it on the run's artifacts; see [docs/checks.md](docs/checks.md) for its inputs.
+
 ---
 
 #### Acknowledgements
