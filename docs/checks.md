@@ -15,6 +15,11 @@ check stops the run before a compiler is started.
 | `dependencies` → Dependency review (PRs) | The PR adds no vulnerable dependency | advisory of moderate or worse severity |
 | `build` → Build app zip | The gate and both test jobs passed, and a Release app was produced, signed, and zipped | any earlier failure, unsigned bundle, missing `.app` |
 
+`.github/workflows/codeql.yml` adds **Code scanning (Swift)** — GitHub's CodeQL
+analysis of the Swift code — on every pull request, every push to `main`, and on
+a weekly schedule. It runs beside the Tests workflow and its result is a
+required check on `main` (see the ruleset below).
+
 ## Running them locally
 
 ```bash
