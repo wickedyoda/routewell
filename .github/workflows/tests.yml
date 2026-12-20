@@ -74,7 +74,10 @@ jobs:
       - name: Scan dependencies for known vulnerabilities
         run: |
           set -euo pipefail
-          if ! git ls-files | grep -q 'Package\.resolved$'; then
+          # No `| grep -q`: under pipefail, grep closing the pipe early can
+          # fail the upstream git with SIGPIPE. Collect the matches instead.
+          resolved=$(git ls-files | grep 'Package\.resolved$' || true)
+          if [ -z "$resolved" ]; then
             echo "::notice::No Package.resolved in the tree; no locked dependencies to scan yet."
             exit 0
           fi
