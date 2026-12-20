@@ -21,7 +21,9 @@ permissions:
 jobs:
   analyze:
     name: Code scanning (Swift)
-    runs-on: xcode-27
+    # CodeQL's Swift extractor supports macOS 26 and Xcode 26; on the
+    # xcode-27 image it refuses traced analysis. The code builds with either.
+    runs-on: macos-26
     timeout-minutes: 45
     permissions:
       contents: read
