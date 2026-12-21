@@ -31,7 +31,7 @@ struct LiveOverviewService: Sendable {
 
         let approved = await trustPrompt.requestTrust(host: signal.host, port: signal.port, decision: signal.decision)
         guard approved else {
-            await log?.record(LogEvent(level: .warning, kind: .transport, message: "trust refused \(signal.host)"))
+            await log?.record(LogEvent(level: .warning, kind: .transport, message: "trust refused for router"))
             let now = clock()
             return OverviewRefreshResult(
                 router: .failure(.network, attemptedAt: now),
@@ -43,10 +43,11 @@ struct LiveOverviewService: Sendable {
 
         do {
             try await trustStore.approve(
-                TrustedEndpoint(host: signal.host, port: signal.port, fingerprint: signal.decision.leafFingerprint, approvedAt: clock())
+                TrustedEndpoint(
+                    host: signal.host, port: signal.port, fingerprint: signal.decision.leafFingerprint, approvedAt: clock())
             )
         } catch {
-            await log?.record(LogEvent(level: .warning, kind: .transport, message: "trust approval not saved \(signal.host)"))
+            await log?.record(LogEvent(level: .warning, kind: .transport, message: "trust approval not saved for router"))
         }
 
         // At most one prompt per overview(): whatever the retry finds is final.
@@ -90,7 +91,9 @@ struct LiveOverviewService: Sendable {
     /// The AdGuard area, and the service reading the AdGuard Home screen
     /// decides its state from. `get_config` is read even without an AdGuard
     /// Home connection, so the screen can say AdGuard Home is on.
-    private func fetchAdGuardArea(attemptedAt: Date) async throws -> (result: AreaRefreshResult<AdGuardStatus>, untrusted: UntrustedSignal?, reading: AdGuardServiceReading) {
+    private func fetchAdGuardArea(attemptedAt: Date) async throws -> (
+        result: AreaRefreshResult<AdGuardStatus>, untrusted: UntrustedSignal?, reading: AdGuardServiceReading
+    ) {
         let configResult: Result<JSONValue, GLiNetRPCError>
         do {
             configResult = .success(try await rpc.call(.init(object: "adguardhome", method: "get_config", params: .object([:]))))
@@ -102,7 +105,10 @@ struct LiveOverviewService: Sendable {
         switch configResult {
         case .failure(let error):
             let reading = AdGuardServiceReading(config: .failure(FailureMapping.category(for: error)), observedAt: attemptedAt)
-            return (.failure(FailureMapping.category(for: error), attemptedAt: attemptedAt), Self.untrustedSignal(for: error, host: adGuardHostPort.host, port: adGuardHostPort.port), reading)
+            return (
+                .failure(FailureMapping.category(for: error), attemptedAt: attemptedAt),
+                Self.untrustedSignal(for: error, host: adGuardHostPort.host, port: adGuardHostPort.port), reading
+            )
         case .success(let configJSON):
             let config = AdGuardRouterConfig.parse(configJSON)
             var reading = AdGuardServiceReading(config: .success(config), observedAt: attemptedAt)
@@ -130,9 +136,12 @@ struct LiveOverviewService: Sendable {
                         // the whole AdGuard session is bad: fail the area instead of
                         // reporting a misleadingly successful, counter-less status.
                         reading.answer = .failed(FailureMapping.category(for: error))
-                        return (.failure(FailureMapping.category(for: error), attemptedAt: attemptedAt), Self.untrustedSignal(for: error, host: adGuardHostPort.host, port: adGuardHostPort.port), reading)
+                        return (
+                            .failure(FailureMapping.category(for: error), attemptedAt: attemptedAt),
+                            Self.untrustedSignal(for: error, host: adGuardHostPort.host, port: adGuardHostPort.port), reading
+                        )
                     case .transport, .httpStatus, .malformedResponse:
-                        stats = nil // best-effort: a missing stats window never fails the area
+                        stats = nil  // best-effort: a missing stats window never fails the area
                     }
                 }
                 var mapped = AdGuardClient.adGuardStatus(status: status, stats: stats, now: clock())
@@ -141,7 +150,10 @@ struct LiveOverviewService: Sendable {
             } catch let error as AdGuardClientError {
                 try FailureMapping.rethrowIfCancelled(error)
                 reading.answer = .failed(FailureMapping.category(for: error))
-                return (.failure(FailureMapping.category(for: error), attemptedAt: attemptedAt), Self.untrustedSignal(for: error, host: adGuardHostPort.host, port: adGuardHostPort.port), reading)
+                return (
+                    .failure(FailureMapping.category(for: error), attemptedAt: attemptedAt),
+                    Self.untrustedSignal(for: error, host: adGuardHostPort.host, port: adGuardHostPort.port), reading
+                )
             }
         }
     }
@@ -155,7 +167,10 @@ struct LiveOverviewService: Sendable {
     ) -> (result: AreaRefreshResult<RouterStatus>, untrusted: UntrustedSignal?) {
         switch status {
         case .failure(let error):
-            return (.failure(FailureMapping.category(for: error), attemptedAt: attemptedAt), Self.untrustedSignal(for: error, host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port))
+            return (
+                .failure(FailureMapping.category(for: error), attemptedAt: attemptedAt),
+                Self.untrustedSignal(for: error, host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port)
+            )
         case .success(let statusJSON):
             let infoJSON: JSONValue?
             var untrusted: UntrustedSignal?
@@ -163,8 +178,9 @@ struct LiveOverviewService: Sendable {
             case .success(let json):
                 infoJSON = json
             case .failure(let error):
-                infoJSON = nil // best-effort: router.hostname/model/firmware simply stay nil
-                untrusted = Self.untrustedSignal(for: error, host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port)
+                infoJSON = nil  // best-effort: router.hostname/model/firmware simply stay nil
+                untrusted = Self.untrustedSignal(
+                    for: error, host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port)
             }
             let parsed = GLiNetStatusParser.routerStatus(getStatus: statusJSON, getInfo: infoJSON)
             return (.success(parsed, observedAt: attemptedAt, source: .routerRPC), untrusted)
@@ -178,7 +194,10 @@ struct LiveOverviewService: Sendable {
     ) -> (result: AreaRefreshResult<InternetStatus>, untrusted: UntrustedSignal?) {
         switch status {
         case .failure(let error):
-            return (.failure(FailureMapping.category(for: error), attemptedAt: attemptedAt), Self.untrustedSignal(for: error, host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port))
+            return (
+                .failure(FailureMapping.category(for: error), attemptedAt: attemptedAt),
+                Self.untrustedSignal(for: error, host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port)
+            )
         case .success(let statusJSON):
             let cableJSON: JSONValue?
             var untrusted: UntrustedSignal?
@@ -186,8 +205,9 @@ struct LiveOverviewService: Sendable {
             case .success(let json):
                 cableJSON = json
             case .failure(let error):
-                cableJSON = nil // best-effort: publicAddress/gateway/dns simply stay nil
-                untrusted = Self.untrustedSignal(for: error, host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port)
+                cableJSON = nil  // best-effort: publicAddress/gateway/dns simply stay nil
+                untrusted = Self.untrustedSignal(
+                    for: error, host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port)
             }
             let parsed = GLiNetStatusParser.internetStatus(getStatus: statusJSON, cableStatus: cableJSON)
             return (.success(parsed, observedAt: attemptedAt, source: .routerRPC), untrusted)
@@ -211,8 +231,11 @@ struct LiveOverviewService: Sendable {
                 let parsed = GLiNetStatusParser.clientStatus(getStatus: statusJSON, clientList: nil)
                 return (.success(parsed, observedAt: attemptedAt, source: .routerRPC), nil)
             case .failure(let statusError):
-                let untrusted = Self.untrustedSignal(for: clientListError, host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port)
-                    ?? Self.untrustedSignal(for: statusError, host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port)
+                let untrusted =
+                    Self.untrustedSignal(
+                        for: clientListError, host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port)
+                    ?? Self.untrustedSignal(
+                        for: statusError, host: configuration.routerEndpoint.host, port: configuration.routerEndpoint.port)
                 return (.failure(FailureMapping.category(for: clientListError), attemptedAt: attemptedAt), untrusted)
             }
         }

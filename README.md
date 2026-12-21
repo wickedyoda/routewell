@@ -26,7 +26,7 @@ account and no cloud service.
 > [simonsolts/routewell](https://github.com/simonsolts/routewell). It adds CI
 > gates before any build, beta releases built by GitHub Actions, a fix for the
 > router login-session leak (`-32000` access denied with the right password),
-> and **Settings › General › Export Logs…** for a redacted diagnostics zip.
+> and **Settings › Advanced › Collect & Export Logs…** for a redacted diagnostics zip.
 
 <p align="center">
   <a href="https://github.com/wickedyoda/routewell/releases"><b>Download the latest beta</b></a>
@@ -65,8 +65,12 @@ account and no cloud service.
 - **Check your router.** See performance, DNS, SQM, and firmware updates. With SSH on, you can also see ports, storage, and system logs.
 - **Stay in the menu bar.** Check your network status without opening the main
   window.
-- **Share logs when something goes wrong.** Settings › General › Export Logs…
-  saves this session's diagnostics and app details as a zip you can send.
+- **Share logs when something goes wrong.** Settings › Advanced › Collect &
+  Export Logs… saves this session's diagnostics and app version as a zip you
+  can keep or send. Logs carry no router or device addresses, credentials,
+  device names, or hardware details; an optional identifying-details file is
+  encrypted with a fresh key to the Routewell diagnostics key, so only its
+  owner can read it.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/wickedyoda/routewell/main/images/wifi-overview.png" alt="The Wi-Fi screen, with a map of Wi-Fi devices by band and signal, the networks, suggestions, and the three radios" width="900">
