@@ -178,6 +178,10 @@ walkthrough.
 To build Routewell from source, see [Building Routewell](docs/building.md).
 Release history is in [CHANGELOG.md](CHANGELOG.md).
 
+A **Windows beta** (C#/.NET 9 WPF, single self-contained `Routewell.exe`) is in
+development on the [windows-build](https://github.com/wickedyoda/routewell/tree/windows-build)
+branch; see [windows/README.md](windows/README.md) for its status and build steps.
+
 For a fresh build without a release, run the **Install file** workflow from the
 [Actions](https://github.com/wickedyoda/routewell/actions/workflows/install.yml)
 tab (Actions → Install file → Run workflow). It zips a Release build and leaves
