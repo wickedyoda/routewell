@@ -1,14 +1,17 @@
-import Foundation
 import AppKit
-import SwiftUI
-import Testing
+import Foundation
 import RoutewellKit
 import RoutewellMock
+import SwiftUI
+import Testing
+
 @testable import Routewell
 
 /// A mock environment with the window visible and Wi-Fi selected, after the
 /// RPC refresh and the SSH reads have finished.
-@MainActor private func wifiEnvironment(_ scenario: MockWiFiService.Scenario = .today, tab: WiFiTab = .overview) async -> AppEnvironment {
+@MainActor private func wifiEnvironment(_ scenario: MockWiFiService.Scenario = .today, tab: WiFiTab = .overview) async
+    -> AppEnvironment
+{
     let backend = MockRouterBackend()
     backend.mockWiFi.setScenario(scenario)
     let model = AppModel(mode: .mock)
@@ -71,7 +74,8 @@ import RoutewellMock
         let environment = await wifiEnvironment(scenario)
         for tab in WiFiTab.allCases {
             environment.model.subpages[.wifi] = tab.rawValue
-            let view = NSHostingView(rootView: WiFiScreen().environment(environment.model).environment(environment).frame(width: 1100, height: 820))
+            let view = NSHostingView(
+                rootView: WiFiScreen().environment(environment.model).environment(environment).frame(width: 1100, height: 820))
             view.layoutSubtreeIfNeeded()
             #expect(view.fittingSize.width > 0, "\(scenario) \(tab)")
         }
@@ -104,12 +108,13 @@ import RoutewellMock
     #expect(today.cards.map(\.name) == ["Flint Home", "Flint Home Fast"])
     #expect(today.cards.map(\.count) == ["3", "2"])
     #expect(today.addTiles == [.guest, .iot, .multiLink])
-    #expect(today.suggestions.map(\.title) == [
-        "iPhone and iPhone can use a faster band",
-        "Multi-link is ready for 2 Wi-Fi 7 devices",
-        "Watch can move to its own network",
-        "5 GHz can use more channels with DFS",
-    ])
+    #expect(
+        today.suggestions.map(\.title) == [
+            "iPhone and iPhone can use a faster band",
+            "Multi-link is ready for 2 Wi-Fi 7 devices",
+            "Watch can move to its own network",
+            "5 GHz can use more channels with DFS",
+        ])
     #expect(today.suggestions.map { $0.action?.label } == ["Use One Name…", "Set Up…", "Set Up…", "Review"])
     #expect(today.radios.map(\.now) == ["Ch 9 · Auto width", "Ch 44 · 80 MHz", "Ch 37 · 160 MHz"])
     #expect(today.radios.map(\.mode) == ["Auto", "Auto", "Auto"])
@@ -117,7 +122,10 @@ import RoutewellMock
     #expect(today.radios[0].dfs == nil)
 
     let phone = try #require(today.dots.first { $0.device.generation == .wifi6 && $0.device.band == .ghz2_4 }?.device)
-    #expect(WiFiOverviewPresentation.tooltip(phone) == ["iPhone", "Flint Home · 2.4 GHz · Wi-Fi 6", "Fair signal (−61 dBm) · can use a faster band"])
+    #expect(
+        WiFiOverviewPresentation.tooltip(phone) == [
+            "iPhone", "Flint Home · 2.4 GHz · Wi-Fi 6", "Fair signal (−61 dBm) · can use a faster band",
+        ])
     #expect(WiFiOverviewPresentation.accessibilityLabel(phone) == "iPhone, 2.4 GHz, -61 dBm")
 }
 
@@ -126,7 +134,9 @@ import RoutewellMock
     var overview = try #require(environment.wifi.overview)
     let wireless = try #require(environment.model.wireless)
     overview.devices[0].signal = nil
-    #expect(WiFiOverviewPresentation(overview: overview, wireless: wireless, suggestions: []).signalLine == "No weak signals · 1 not measured")
+    #expect(
+        WiFiOverviewPresentation(overview: overview, wireless: wireless, suggestions: []).signalLine
+            == "No weak signals · 1 not measured")
     for index in overview.devices.indices { overview.devices[index].signal = nil }
     #expect(WiFiOverviewPresentation(overview: overview, wireless: wireless, suggestions: []).signalLine == nil)
 }
@@ -227,8 +237,9 @@ import RoutewellMock
 
     let lane = WiFiLane(radio: try #require(wireless.radio(.ghz2_4)), autoSkips: air?.autoSkips(device: "MT7990_1_1"))
     #expect(lane.skipped(12) && lane.skipped(13) && !lane.skipped(11))
-    // "auto" gives no width, so no block is drawn.
-    #expect(lane.block == nil)
+    // "auto" reports no width: the block uses the 20 MHz minimum so the
+    // channel is still drawn (channel 9 covers 7–11).
+    #expect(lane.block == [7, 8, 9, 10, 11])
     let fiveLane = WiFiLane(radio: try #require(wireless.radio(.ghz5)), autoSkips: nil)
     #expect(fiveLane.block == [36, 40, 44, 48])
 }
@@ -249,7 +260,8 @@ import RoutewellMock
 @MainActor @Test func multiLinkOffShowsWiFi7DevicesWithoutAnEstimate() async throws {
     let environment = await wifiEnvironment(tab: .multiLink)
     let mlo = try #require(try? environment.model.wifi?.mlo.get())
-    let off = WiFiMultiLinkPresentation(mlo: mlo, devices: try #require(environment.wifi.overview?.devices), air: environment.model.wifiAir)
+    let off = WiFiMultiLinkPresentation(
+        mlo: mlo, devices: try #require(environment.wifi.overview?.devices), air: environment.model.wifiAir)
     #expect(!off.isOn)
     #expect(off.cards.map(\.name) == ["iPhone", "Mac"])
     #expect(off.cards.map(\.sub) == ["Wi-Fi 7 · one band now", "Wi-Fi 7 · one band now"])
@@ -259,8 +271,9 @@ import RoutewellMock
     #expect(off.cards.allSatisfy { !$0.legend.contains("+") && $0.band != nil })
 
     let on = await wifiEnvironment(.multiLinkOn, tab: .multiLink)
-    let link = WiFiMultiLinkPresentation(mlo: try #require(try? on.model.wifi?.mlo.get()), devices: try #require(on.wifi.overview?.devices),
-                                         air: on.model.wifiAir)
+    let link = WiFiMultiLinkPresentation(
+        mlo: try #require(try? on.model.wifi?.mlo.get()), devices: try #require(on.wifi.overview?.devices),
+        air: on.model.wifiAir)
     #expect(link.isOn)
     #expect(link.name == "Flint Home 7")
     #expect(link.bands == [.ghz5, .ghz6])
@@ -277,7 +290,8 @@ import RoutewellMock
     #expect(start.scale == 1 && start.opacity == 0.45)
     let late = WiFiAirMap.wave(time: 3.6 - 1e-9, delay: 0)
     #expect(abs(late.scale - 15) < 0.001 && late.opacity < 0.001)
-    let shifted = WiFiAirMap.wave(time: 2.0, delay: 1.2), base = WiFiAirMap.wave(time: 0.8, delay: 0)
+    let shifted = WiFiAirMap.wave(time: 2.0, delay: 1.2)
+    let base = WiFiAirMap.wave(time: 0.8, delay: 0)
     #expect(abs(shifted.scale - base.scale) < 1e-9 && abs(shifted.opacity - base.opacity) < 1e-9)
 }
 
