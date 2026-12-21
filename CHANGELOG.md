@@ -1,0 +1,91 @@
+# Changelog
+
+All notable changes to this fork are recorded here. Entries follow
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and use the release
+tags from this repository. Releases before `v0.20.6.beta` belong to the
+[upstream project](https://github.com/simonsolts/routewell/releases).
+
+## [Unreleased]
+
+## [0.20.14.beta] - 2026-12-21
+
+### Changed
+
+- The SSH key file path and security-scoped bookmark now live in an encrypted Keychain item instead of `profiles.json`; existing profiles migrate automatically. Router and AdGuard Home credentials remain Keychain-only. ([#16](https://github.com/wickedyoda/routewell/pull/16))
+
+## [0.20.13.beta] - 2026-12-21
+
+### Fixed
+
+- The Wi-Fi air map draws the channel block when a radio's width is `Auto` instead of leaving the band blank. ([#15](https://github.com/wickedyoda/routewell/pull/15))
+
+## [0.20.12.beta] - 2026-12-21
+
+### Added
+
+- Network screen with live Wi-Fi and Ports segments; the remaining segments show an "is next" state. ([#14](https://github.com/wickedyoda/routewell/pull/14))
+
+## [0.20.11.beta] - 2026-12-21
+
+### Added
+
+- Settings › Advanced › Collect & Export Logs… saves a redacted diagnostics zip (`README.txt`, `app-info.txt`, `session-log.json`).
+- Optional "Include identifying details (encrypted)" adds `system-details.sealed.json`, sealed to the diagnostics X25519 key with a fresh ephemeral key per export.
+
+### Changed
+
+- Diagnostic logs and `app-info.txt` omit router/device addresses, credentials, device names, emails, MAC addresses, hostnames, and hardware identifiers. ([#13](https://github.com/wickedyoda/routewell/pull/13))
+
+## [0.20.10.beta] - 2026-12-21
+
+### Added
+
+- Releases ship a `.dmg` containing `Routewell.app`, an Applications link, `Install Routewell.command`, and `Read Me.txt`; the helper copies the app to `/Applications`, clears the quarantine flag, and opens it. ([#12](https://github.com/wickedyoda/routewell/pull/12))
+
+## [0.20.9.beta] - 2026-12-21
+
+### Fixed
+
+- Ad-hoc signed builds fall back to the login keychain when the data-protection keychain returns `errSecMissingEntitlement`, fixing "Keychain access was denied" during setup. ([#11](https://github.com/wickedyoda/routewell/pull/11))
+
+## [0.20.8.beta] - 2026-12-20
+
+### Added
+
+- Manual **Install file** workflow that builds a fresh app zip and can attach it to a release, plus README install instructions for this fork. ([#8](https://github.com/wickedyoda/routewell/pull/8), [#9](https://github.com/wickedyoda/routewell/pull/9))
+
+### Changed
+
+- Version 0.20.8, build 14. ([#10](https://github.com/wickedyoda/routewell/pull/10))
+- Removed the CodeQL workflow (its Swift tracer cannot run on these runners); CI checks documentation links in its place. ([#10](https://github.com/wickedyoda/routewell/pull/10))
+
+## [0.20.7.beta] - 2026-12-14
+
+### Added
+
+- Export the session log as a zip from Settings. ([#5](https://github.com/wickedyoda/routewell/pull/5))
+
+### Fixed
+
+- Release the router login session with logout after the two-challenge sign-in, preventing the router's five-session table from leaking and returning `-32000` with the correct password. ([#5](https://github.com/wickedyoda/routewell/pull/5))
+
+## [0.20.6.beta] - 2026-12-14
+
+### Added
+
+- Router SSH port can be chosen during setup and in Settings. ([#2](https://github.com/wickedyoda/routewell/pull/2))
+- CI builds the app zip after all checks and tests pass, and beta tags publish as GitHub pre-releases. ([#3](https://github.com/wickedyoda/routewell/pull/3), [#4](https://github.com/wickedyoda/routewell/pull/4))
+
+### Changed
+
+- Builds are gated by quality and security checks: Swift format lint on changed files, actionlint, gitleaks history scan, OSV dependency scan, plist/entitlements validation, documentation links, and Xcode project validation. ([#2](https://github.com/wickedyoda/routewell/pull/2))
+
+[0.20.14.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.14.beta
+[0.20.13.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.13.beta
+[0.20.12.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.12.beta
+[0.20.11.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.11.beta
+[0.20.10.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.10.beta
+[0.20.9.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.9.beta
+[0.20.8.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.8.beta
+[0.20.7.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.7.beta
+[0.20.6.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.6.beta
