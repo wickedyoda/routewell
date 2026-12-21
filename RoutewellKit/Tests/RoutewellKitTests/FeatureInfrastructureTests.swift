@@ -1,15 +1,17 @@
 import Foundation
 import Testing
+
 @testable import RoutewellKit
 
 @Test func telemetryRingsEvictOldestAndIgnoreUnknown() async {
     let sampler = TelemetrySampler(overviewLimit: 2, throughputLimit: 3)
     for index in 0..<4 {
-        _ = await sampler.append(TelemetrySample(
-            capturedAt: Date(timeIntervalSince1970: Double(index)),
-            cpuLoad: .value(Double(index)), memoryUsedBytes: .value(Double(index * 10)),
-            wanRxBytesPerSecond: .value(Double(index))
-        ))
+        _ = await sampler.append(
+            TelemetrySample(
+                capturedAt: Date(timeIntervalSince1970: Double(index)),
+                cpuLoad: .value(Double(index)), memoryUsedBytes: .value(Double(index * 10)),
+                wanRxBytesPerSecond: .value(Double(index))
+            ))
     }
     _ = await sampler.append(TelemetrySample(capturedAt: .now))
     let history = await sampler.history()
@@ -29,6 +31,10 @@ import Testing
     let network = ScreenRefreshPlan.resolve(destination: "network", segment: "Overview")
     #expect(network.first(where: { $0.area == .publicIP })?.interval == .seconds(600))
     #expect(network.first(where: { $0.area == .network })?.interval == .seconds(30))
+    let networkWiFi = Set(ScreenRefreshPlan.resolve(destination: "network", segment: "Wi-Fi").map(\.area))
+    #expect(networkWiFi.isSuperset(of: [.wifi, .wifiAir]))
+    let networkPorts = Set(ScreenRefreshPlan.resolve(destination: "network", segment: "Ports").map(\.area))
+    #expect(networkPorts.contains(.ssh))
     let other = ScreenRefreshPlan.resolve(destination: "overview")
     #expect(Set(other.map(\.area)) == ScreenRefreshPlan.overviewAreas)
 }
@@ -73,7 +79,7 @@ private struct FixtureBackend: RouterBackend, FixtureRecordableBackend {
         .object([
             "error": .object(["code": .number(-32601), "message": .string("Method not found")]),
             "password": .string("CANARY-PASSWORD"), "ssid": .string("secret-wifi"),
-            "client_ip": .string("192.168.8.22"), "mac": .string("AA:BB:CC:DD:EE:FF")
+            "client_ip": .string("192.168.8.22"), "mac": .string("AA:BB:CC:DD:EE:FF"),
         ])
     }
 }
@@ -88,13 +94,14 @@ private struct FixtureBackend: RouterBackend, FixtureRecordableBackend {
     let calls = FixtureRecordingPlan.calls.filter { $0.method.hasPrefix("control/querylog?") }
     #expect(calls.count == 5)
     let methods = calls.compactMap { FixtureRecordingPlan.resolve($0, firstPage: page)?.method }
-    #expect(methods == [
-        "control/querylog?limit=500",
-        "control/querylog?limit=500&older_than=2026-01-02T03:04:05.123456789+01:00",
-        "control/querylog?limit=500&search=192.0.2.10",
-        "control/querylog?limit=500&search=example.com",
-        "control/querylog?limit=500&response_status=blocked",
-    ])
+    #expect(
+        methods == [
+            "control/querylog?limit=500",
+            "control/querylog?limit=500&older_than=2026-01-02T03:04:05.123456789+01:00",
+            "control/querylog?limit=500&search=192.0.2.10",
+            "control/querylog?limit=500&search=example.com",
+            "control/querylog?limit=500&response_status=blocked",
+        ])
     let unsafe: JSONValue = .object([
         "oldest": .string("yesterday&limit=1"),
         "data": .array([.object(["client": .string("192.0.2.10/24"), "question": .object(["name": .string("a b.example")])])]),
@@ -108,17 +115,21 @@ private struct FixtureBackend: RouterBackend, FixtureRecordableBackend {
 
 @Test func recorderKeepsTechnicalEvidenceButHidesPersonalText() throws {
     let payload: JSONValue = .object([
-        "clients": .array([.object([
-            "mac": .string("AA:BB:CC:DD:EE:01"), "ip": .string("192.168.8.40"),
-            "name": .string(""), "alias": .string("Kitchen iPad"),
-            "iface": .string("ra0"), "class": .string("Simons iPhone"),
-            "total_rx": .string("123456"), "online_time": .number(1_789_000_000)
-        ])]),
+        "clients": .array([
+            .object([
+                "mac": .string("AA:BB:CC:DD:EE:01"), "ip": .string("192.168.8.40"),
+                "name": .string(""), "alias": .string("Kitchen iPad"),
+                "iface": .string("ra0"), "class": .string("Simons iPhone"),
+                "total_rx": .string("123456"), "online_time": .number(1_789_000_000),
+            ])
+        ]),
         "top_clients": .array([.object(["192.168.8.40": .number(12)])]),
-        "data": .array([.object([
-            "client": .string("192.168.8.40"), "reason": .string("FilteredBlackList"),
-            "time": .string("2026-09-22T21:14:11.123456+01:00"), "key": .string("12345678")
-        ])])
+        "data": .array([
+            .object([
+                "client": .string("192.168.8.40"), "reason": .string("FilteredBlackList"),
+                "time": .string("2026-09-22T21:14:11.123456+01:00"), "key": .string("12345678"),
+            ])
+        ]),
     ])
     var aliases = FixtureAliases()
     RecordedFixtureRedactor.collectAliases(payload, into: &aliases)
@@ -156,10 +167,12 @@ private struct FixtureBackend: RouterBackend, FixtureRecordableBackend {
 @Test func recorderKeepsVersionAndRadioTokens() {
     let payload: JSONValue = .object([
         "firmware_version": .string("4.9.1"), "new_firmware_version": .string("4.9.2"),
-        "board_info": .object(["kernel_version": .string("5.4.281"), "architecture": .string("mediatek/mt7988"),
-                               "hostname": .string("Simons router")]),
+        "board_info": .object([
+            "kernel_version": .string("5.4.281"), "architecture": .string("mediatek/mt7988"),
+            "hostname": .string("Simons router"),
+        ]),
         "txpower": .string("max"), "htmode": .string("EHT160"), "upload": .string("100"),
-        "release_note": .string("Fixes for Simon's home")
+        "release_note": .string("Fixes for Simon's home"),
     ])
     let redacted = RecordedFixtureRedactor.redact(payload)
     #expect(redacted["firmware_version"]?.string == "4.9.1")

@@ -87,10 +87,12 @@ final class RefreshController {
 
     private func updateSchedule() {
         let policy = RefreshPolicy(interval: .seconds(model.refreshIntervalSeconds), pauseWhenHidden: model.pauseWhenHidden)
-        let baseInterval = pollingEnabled && model.session.isReady
+        let baseInterval =
+            pollingEnabled && model.session.isReady
             ? policy.cadence(windowVisible: windowVisible, menuBarVisible: model.showInMenuBar, sleeping: sleeping)
             : nil
-        let requests = ScreenRefreshPlan.resolve(destination: model.selection.rawValue,
+        let requests = ScreenRefreshPlan.resolve(
+            destination: model.selection.rawValue,
             segment: model.subpages[model.selection] ?? model.selection.segments.first,
             defaultInterval: .seconds(model.refreshIntervalSeconds))
         let interval = baseInterval.map { base in
@@ -139,9 +141,13 @@ final class RefreshController {
     @discardableResult
     func refreshNow(automaticTick: Duration? = nil) -> Task<Void, Never>? {
         guard isAvailable, let lease = model.session.lease else { return nil }
-        if let automaticTick { overviewElapsed += automaticTick }
-        else { overviewElapsed = .seconds(model.refreshIntervalSeconds) }
-        let activeRequests = ScreenRefreshPlan.resolve(destination: model.selection.rawValue,
+        if let automaticTick {
+            overviewElapsed += automaticTick
+        } else {
+            overviewElapsed = .seconds(model.refreshIntervalSeconds)
+        }
+        let activeRequests = ScreenRefreshPlan.resolve(
+            destination: model.selection.rawValue,
             segment: model.subpages[model.selection] ?? model.selection.segments.first,
             defaultInterval: .seconds(model.refreshIntervalSeconds))
         for request in activeRequests {
@@ -170,14 +176,15 @@ final class RefreshController {
                         if case .success(var router, let observedAt, let source) = result.router {
                             let total = router.memoryTotalBytes
                             let used = router.memoryUsedBytes
-                            let history = await telemetry.append(TelemetrySample(
-                                capturedAt: observedAt,
-                                cpuLoad: router.loadAverages.first.map(Observed.value) ?? .unknown,
-                                cpuUtilizationPercent: router.cpuUtilizationPercent,
-                                memoryUsedBytes: used.map { .value(Double($0)) } ?? .unknown,
-                                memoryTotalBytes: total.map { .value(Double($0)) } ?? .unknown,
-                                temperatureCelsius: router.temperatureCelsius
-                            ))
+                            let history = await telemetry.append(
+                                TelemetrySample(
+                                    capturedAt: observedAt,
+                                    cpuLoad: router.loadAverages.first.map(Observed.value) ?? .unknown,
+                                    cpuUtilizationPercent: router.cpuUtilizationPercent,
+                                    memoryUsedBytes: used.map { .value(Double($0)) } ?? .unknown,
+                                    memoryTotalBytes: total.map { .value(Double($0)) } ?? .unknown,
+                                    temperatureCelsius: router.temperatureCelsius
+                                ))
                             let summary = await telemetry.session()
                             guard !Task.isCancelled, model.session.expectedToken == lease.token else { return }
                             model.acceptTelemetry(history: history, session: summary, token: lease.token)
@@ -194,7 +201,9 @@ final class RefreshController {
                             guard !Task.isCancelled, model.session.expectedToken == lease.token else { return }
                         }
                         // One presence sample per refresh, from the overview's own client list.
-                        if let presence, case .success(let clients, let observedAt, _) = result.clients, let listed = clients.listed {
+                        if let presence, case .success(let clients, let observedAt, _) = result.clients,
+                            let listed = clients.listed
+                        {
                             let samples = PresenceLog.samples(listed: listed, known: model.deviceRegistry.records.keys)
                             let failure = await presence.record(samples, at: observedAt)
                             let state = await presence.snapshot()
@@ -205,19 +214,30 @@ final class RefreshController {
                     // Enabling SSH (a new lease with SSH) runs the probe once.
                     self?.requestSSH(lease: lease, reads: [])
                     if self?.windowVisible == true {
-                        let requests = ScreenRefreshPlan.resolve(destination: model.selection.rawValue,
+                        let requests = ScreenRefreshPlan.resolve(
+                            destination: model.selection.rawValue,
                             segment: model.subpages[model.selection] ?? model.selection.segments.first,
                             defaultInterval: .seconds(model.refreshIntervalSeconds))
-                        for request in requests where !ScreenRefreshPlan.overviewAreas.contains(request.area) || request.area == .clients {
+                        for request in requests
+                        where !ScreenRefreshPlan.overviewAreas.contains(request.area) || request.area == .clients {
                             if !force, (self?.featureElapsed[request.area] ?? .zero) < request.interval { continue }
                             if request.area == .clients {
                                 // The inventory is read only while the Clients screen, Wi-Fi
                                 // (device names and bands), or AdGuard Home › Overview (Top
                                 // devices' names) is visible.
-                                let topDevices = model.selection == .adGuard
+                                let topDevices =
+                                    model.selection == .adGuard
                                     && (model.subpages[.adGuard] ?? AdGuardTab.overview.rawValue) == AdGuardTab.overview.rawValue
-                                guard model.selection == .clients || model.selection == .wifi || topDevices else { continue }
-                                guard let result = try await model.session.routerSession.query(lease, { try await $0.clients?.inventory() }) else { continue }
+                                let networkWiFi =
+                                    model.selection == .network
+                                    && (NetworkTab(rawValue: model.subpages[.network] ?? "") ?? .overview) == .wiFi
+                                guard model.selection == .clients || model.selection == .wifi || topDevices || networkWiFi else {
+                                    continue
+                                }
+                                guard
+                                    let result = try await model.session.routerSession.query(
+                                        lease, { try await $0.clients?.inventory() })
+                                else { continue }
                                 guard !Task.isCancelled, model.session.expectedToken == lease.token else { return }
                                 model.acceptCapability(result.capability, area: .clients, token: lease.token)
                                 var observation: DeviceObservation?
@@ -228,7 +248,8 @@ final class RefreshController {
                                 }
                                 model.acceptClients(result.area, observation: observation, token: lease.token)
                                 if let count = observation?.newDevices.count, count > 0 {
-                                    self?.logging?.record(kind: .refresh, message: "New devices found", fields: ["count": String(count)])
+                                    self?.logging?.record(
+                                        kind: .refresh, message: "New devices found", fields: ["count": String(count)])
                                 }
                                 self?.featureElapsed[.clients] = .zero
                                 continue
@@ -249,7 +270,10 @@ final class RefreshController {
                             }
                             if request.area == .wifi {
                                 guard !model.wifiApplying else { continue }
-                                guard let result = try await model.session.routerSession.query(lease, { try await $0.wifi?.snapshot() }) else { continue }
+                                guard
+                                    let result = try await model.session.routerSession.query(
+                                        lease, { try await $0.wifi?.snapshot() })
+                                else { continue }
                                 guard !Task.isCancelled, model.session.expectedToken == lease.token else { return }
                                 model.acceptWiFi(result, token: lease.token)
                                 self?.featureElapsed[.wifi] = .zero
@@ -263,7 +287,10 @@ final class RefreshController {
                             if request.area == .routerDetail {
                                 // SQM is read only while the Router screen is visible.
                                 guard model.selection == .router else { continue }
-                                guard let result = try await model.session.routerSession.query(lease, { try await $0.router?.details() }) else { continue }
+                                guard
+                                    let result = try await model.session.routerSession.query(
+                                        lease, { try await $0.router?.details() })
+                                else { continue }
                                 guard !Task.isCancelled, model.session.expectedToken == lease.token else { return }
                                 model.acceptRouterDetails(result, token: lease.token)
                                 self?.featureElapsed[.routerDetail] = .zero
@@ -281,8 +308,9 @@ final class RefreshController {
                     guard !Task.isCancelled else { return }
                     if !(error is CancellationError) {
                         model.accept(.failure(.unavailable, wallClock.now()), token: lease.token)
-                        self?.logging?.record(level: .warning, kind: .refresh, message: "Refresh failed",
-                                              fields: ["failure": FailureCategory.unreachable.rawValue])
+                        self?.logging?.record(
+                            level: .warning, kind: .refresh, message: "Refresh failed",
+                            fields: ["failure": FailureCategory.unreachable.rawValue])
                     }
                 }
                 guard model.session.expectedToken == lease.token else { return }
@@ -330,6 +358,13 @@ final class RefreshController {
         if model.selection == .adGuard {
             return model.subpages[.adGuard] == AdGuardTab.instance.rawValue ? [.adGuardResources] : []
         }
+        if model.selection == .network {
+            switch NetworkTab(rawValue: model.subpages[.network] ?? "") ?? .overview {
+            case .wiFi: return model.wifiApplying ? [] : [.wifiAir]
+            case .ports: return [.ports]
+            default: return []
+            }
+        }
         guard model.selection == .router else { return [] }
         switch model.subpages[.router] ?? SidebarDestination.router.segments.first {
         case "Overview": return [.adGuardProcess]
@@ -376,7 +411,8 @@ final class RefreshController {
                 model.acceptSSHProbe(result, token: token)
             }
             guard model.sshProbe?.capability.state == .supported else { return }
-            for read in [SSHRead.adGuardProcess, .adGuardResources, .wifiAir, .ports, .storage, .logs] where reads.contains(read) {
+            for read in [SSHRead.adGuardProcess, .adGuardResources, .wifiAir, .ports, .storage, .logs] where reads.contains(read)
+            {
                 switch read {
                 case .ports:
                     guard let result = try await session.query(lease, { try await $0.ssh?.ports() }) else { return }
