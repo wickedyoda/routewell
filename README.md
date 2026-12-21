@@ -24,9 +24,12 @@ account and no cloud service.
 
 > **Fork note.** This is `wickedyoda`'s fork of
 > [simonsolts/routewell](https://github.com/simonsolts/routewell). It adds CI
-> gates before any build, beta releases built by GitHub Actions, a fix for the
-> router login-session leak (`-32000` access denied with the right password),
-> and **Settings › Advanced › Collect & Export Logs…** for a redacted diagnostics zip.
+> quality and security gates before any build, beta releases built by GitHub
+> Actions, an installer DMG, a fix for the router login-session leak (`-32000`
+> access denied with the right password), a Keychain fallback fix for
+> ad-hoc builds, the start of the Network screen (Wi‑Fi and Ports), and
+> **Settings › Advanced › Collect & Export Logs…** for a redacted diagnostics
+> archive with optional encrypted details. See [CHANGELOG.md](CHANGELOG.md).
 
 <p align="center">
   <a href="https://github.com/wickedyoda/routewell/releases"><b>Download the latest beta</b></a>
@@ -37,40 +40,58 @@ account and no cloud service.
   <img src="https://raw.githubusercontent.com/wickedyoda/routewell/main/images/overview.png" alt="The Routewell Overview screen, with router, internet, AdGuard Home, and client status" width="900">
 </p>
 
-## What you can do
+## Features
 
-- **See everything at a glance.** The Overview shows your router, internet
-  connection, AdGuard Home, and connected devices. It also shows load, memory,
-  temperature, and uptime.
-- **See your Wi‑Fi.** A map shows each Wi‑Fi device by band and signal
-  strength. Routewell suggests changes, for example a faster band for a
-  device, or a separate network for smart home devices.
-- **Change your Wi‑Fi safely.** Edit names, passwords, security, and bands.
-  Set the channel, width, and power of each radio. Before you apply a change,
-  Routewell tells you which radios restart and which devices must join again.
-- **Add guest, IoT, and multi-link networks.** Choose what each network can
-  reach, and share it with a QR code. Turn on multi-link for Wi‑Fi 7 devices.
-- **Know every device.** The Clients screen lists each device with its IP
-  address, connection, Wi‑Fi signal, and DNS queries. Routewell tells you when
-  a new device joins.
-- **Look closer at one device.** See when it was online, which domains it asks
-  for, and which requests AdGuard blocked. Give it a name, a category, and
-  notes. Ping it or wake it.
-- **Control AdGuard Home.** See queries, blocks, and the top blocked domains
-  and devices. Turn protection on or off, or pause it. Manage blocklists,
-  allowlists, and custom rules. Set upstream DNS servers and the cache.
-- **Watch every DNS request.** Read the query log live. Search it, filter it by
-  device, and block or unblock a domain from a request.
-- **Keep AdGuard Home safe.** With SSH on, back up and restore its settings.
-- **Check your router.** See performance, DNS, SQM, and firmware updates. With SSH on, you can also see ports, storage, and system logs.
-- **Stay in the menu bar.** Check your network status without opening the main
-  window.
-- **Share logs when something goes wrong.** Settings › Advanced › Collect &
-  Export Logs… saves this session's diagnostics and app version as a zip you
-  can keep or send. Logs carry no router or device addresses, credentials,
-  device names, or hardware details; an optional identifying-details file is
-  encrypted with a fresh key to the Routewell diagnostics key, so only its
-  owner can read it.
+### Setup and connections
+
+- **Guided setup assistant.** Finds a GL.iNet router on your local network or
+  accepts a manual HTTPS address, including a non-standard port such as
+  `10.0.84.1:7443`. Confirms the router's certificate fingerprint and signs in
+  with the router admin password.
+- **Optional SSH.** Choose a custom SSH port and a key file your router already
+  accepts. Routewell stores a Keychain reference to the key file and never
+  copies the private key.
+- **Credentials stay in the Keychain.** Router passwords, AdGuard Home
+  passwords, and the SSH key reference are stored in the macOS Keychain;
+  profiles hold references only.
+- **Fork fixes.** Releases include the router login-session leak fix, the
+  ad-hoc Keychain fallback, the 2.4 GHz Auto-width graph fix, and an installer
+  disk image.
+
+### Monitor and manage
+
+- **Overview.** See the router, internet connection, AdGuard Home, and
+  connected devices at a glance, along with load, memory, temperature, and
+  uptime.
+- **Router.** See performance, Multi-WAN, DNS, SQM, and firmware updates. With
+  SSH on, see Ethernet ports, storage, system logs, DHCP reservations, and run
+  network tests.
+- **Network.** The Network screen starts with live **Wi‑Fi** and **Ports**
+  segments; Overview, Map, DHCP, Health, and Quality are next.
+- **Wi‑Fi.** An air map plots every Wi‑Fi device by band and signal strength
+  and suggests improvements, such as a faster band or a separate IoT network.
+  Edit names, passwords, security, and bands; set each radio's channel, width,
+  and power; add guest, IoT, and Wi‑Fi 7 multi-link networks; share guest
+  access with a QR code. Every change shows which radios restart and which
+  devices must join again before you apply it.
+- **Clients.** The Clients screen lists each device with its IP address,
+  connection, Wi‑Fi signal, and DNS queries, and flags new devices. Inspect
+  presence history, recent requests, and blocked requests; set a display name,
+  category, notes, and favourite; ping or wake a device with SSH on.
+- **AdGuard Home.** See queries, blocks, and the top blocked domains and
+  devices. Turn protection on or off, or pause it. Manage blocklists,
+  allowlists, custom rules, upstream DNS servers, cache, and security settings.
+- **Query Log.** Read DNS requests live, search and filter by device or status,
+  inspect a request, and block or unblock a domain from the inspector.
+- **AdGuard Home instance.** Restart or stop AdGuard Home and set data
+  retention. With SSH on, back up and restore its settings.
+- **Menu bar.** Check router, internet, and AdGuard Home status without opening
+  the main window.
+- **Diagnostic logs.** Settings › Advanced › Collect & Export Logs… saves this
+  session's log and app version as a zip. Logs carry no router or device
+  addresses, credentials, device names, or hardware details; an optional
+  identifying-details file is encrypted with a fresh key to the Routewell
+  diagnostics key, so only its owner can read it.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/wickedyoda/routewell/main/images/wifi-overview.png" alt="The Wi-Fi screen, with a map of Wi-Fi devices by band and signal, the networks, suggestions, and the three radios" width="900">
@@ -95,6 +116,22 @@ account and no cloud service.
   </tr>
 </table>
 
+## How-to guides
+
+Step-by-step guides live in [`docs/wiki`](docs/wiki/Home.md):
+
+- [Install or upgrade Routewell](docs/wiki/Installing-Routewell.md)
+- [Connect a router](docs/wiki/Connect-a-Router.md)
+- [Set up SSH](docs/wiki/Set-up-SSH.md)
+- [Manage Wi‑Fi](docs/wiki/Manage-Wi-Fi.md)
+- [Manage clients](docs/wiki/Manage-Clients.md)
+- [Use AdGuard Home](docs/wiki/Use-AdGuard-Home.md)
+- [Use the Network screen](docs/wiki/Use-the-Network-screen.md)
+- [Export diagnostic logs](docs/wiki/Export-Diagnostic-Logs.md)
+- [Troubleshooting](docs/wiki/Troubleshooting.md)
+
+These pages are the source for the repository's GitHub Wiki how-to pages.
+
 ## Built with care
 
 - **Native.** Routewell is a SwiftUI app for macOS 26. It looks and works like
@@ -106,7 +143,8 @@ account and no cloud service.
 
 ## Coming next
 
-Next on the list: network settings, maintenance tasks, notifications,
+Next on the list: the rest of the Network screen (Overview, Map, DHCP, Health,
+Quality), multiple-router support, maintenance tasks, notifications,
 analytics, VPN, and applications.
 
 ## Get Routewell
@@ -131,8 +169,11 @@ notarized by Apple, so the first launch needs one permission step:
 Routewell needs macOS 26 or later.
 
 When you open Routewell for the first time, a setup assistant finds your
-router. Sign in with your router's admin password. AdGuard Home and SSH are
-optional, and you can set up SSH later.
+router. Sign in with your router's admin password; for a router on a
+non-standard HTTPS port, enter the address as `host:port` (for example
+`10.0.84.1:7443`). AdGuard Home and SSH are optional, and you can set up SSH
+later. See [Connect a router](docs/wiki/Connect-a-Router.md) for the full
+walkthrough.
 
 To build Routewell from source, see [Building Routewell](docs/building.md).
 Release history is in [CHANGELOG.md](CHANGELOG.md).
