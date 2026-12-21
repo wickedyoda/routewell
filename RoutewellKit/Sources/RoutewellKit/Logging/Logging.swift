@@ -17,8 +17,8 @@ public enum FailureCategory: String, Sendable, Equatable, Hashable, Codable {
     }
 }
 
-public extension RefreshFailureCategory {
-    var failureCategory: FailureCategory {
+extension RefreshFailureCategory {
+    public var failureCategory: FailureCategory {
         switch self {
         case .timeout: .timeout
         case .network, .unavailable: .unreachable
@@ -39,8 +39,10 @@ public struct LogEvent: Sendable, Equatable, Codable, Identifiable {
     public let message: String
     public let fields: [String: String]
 
-    public init(id: UUID = UUID(), occurredAt: Date = .now, level: Level, kind: Kind,
-                message: String, fields: [String: String] = [:]) {
+    public init(
+        id: UUID = UUID(), occurredAt: Date = .now, level: Level, kind: Kind,
+        message: String, fields: [String: String] = [:]
+    ) {
         self.id = id
         self.occurredAt = occurredAt
         self.level = level
@@ -81,8 +83,10 @@ public struct FixtureAliases: Sendable, Equatable {
     public var names: [String: String]
     public var identifiers: [String: String]
 
-    public init(ipAddresses: [String: String] = [:], macAddresses: [String: String] = [:],
-                names: [String: String] = [:], identifiers: [String: String] = [:]) {
+    public init(
+        ipAddresses: [String: String] = [:], macAddresses: [String: String] = [:],
+        names: [String: String] = [:], identifiers: [String: String] = [:]
+    ) {
         self.ipAddresses = ipAddresses
         self.macAddresses = macAddresses
         self.names = names
@@ -91,10 +95,15 @@ public struct FixtureAliases: Sendable, Equatable {
 
     public init(ipAddresses: [String], macAddresses: [String] = [], names: [String] = [], identifiers: [String] = []) {
         self.init(
-            ipAddresses: Dictionary(uniqueKeysWithValues: ipAddresses.enumerated().map { ($0.element, "198.51.100.\($0.offset + 1)") }),
-            macAddresses: Dictionary(uniqueKeysWithValues: macAddresses.enumerated().map { ($0.element, String(format: "02:00:00:00:00:%02X", $0.offset + 1)) }),
+            ipAddresses: Dictionary(
+                uniqueKeysWithValues: ipAddresses.enumerated().map { ($0.element, "198.51.100.\($0.offset + 1)") }),
+            macAddresses: Dictionary(
+                uniqueKeysWithValues: macAddresses.enumerated().map {
+                    ($0.element, String(format: "02:00:00:00:00:%02X", $0.offset + 1))
+                }),
             names: Dictionary(uniqueKeysWithValues: names.enumerated().map { ($0.element, "Device \($0.offset + 1)") }),
-            identifiers: Dictionary(uniqueKeysWithValues: identifiers.enumerated().map { ($0.element, "client-\($0.offset + 1)") })
+            identifiers: Dictionary(
+                uniqueKeysWithValues: identifiers.enumerated().map { ($0.element, "client-\($0.offset + 1)") })
         )
     }
 }
@@ -108,8 +117,7 @@ public enum PayloadRedactor {
             return try JSONEncoder().encode(RecordedFixtureRedactor.redact(value, aliases: aliases))
         }
         let object: Any
-        do { object = try JSONSerialization.jsonObject(with: body) }
-        catch { throw RedactionError.invalidJSON }
+        do { object = try JSONSerialization.jsonObject(with: body) } catch { throw RedactionError.invalidJSON }
         let transformed = redact(object, key: nil, schema: schema, aliases: aliases)
         return try JSONSerialization.data(withJSONObject: transformed, options: [.sortedKeys])
     }
@@ -145,8 +153,9 @@ public enum LogRedactor {
         let fields = event.fields.reduce(into: [String: String]()) { result, item in
             result[item.key] = isSensitiveKey(item.key) ? "[REDACTED]" : sanitizeText(item.value)
         }
-        return LogEvent(id: event.id, occurredAt: event.occurredAt, level: event.level, kind: event.kind,
-                        message: sanitizeText(event.message), fields: fields)
+        return LogEvent(
+            id: event.id, occurredAt: event.occurredAt, level: event.level, kind: event.kind,
+            message: sanitizeText(event.message), fields: fields)
     }
 
     public static func export(_ events: [LogEvent]) throws -> Data {
@@ -155,16 +164,45 @@ public enum LogRedactor {
 
     private static func isSensitiveKey(_ key: String) -> Bool {
         let key = key.lowercased()
-        return ["password", "token", "secret", "cookie", "authorization", "credential", "body", "url", "query", "ssh"].contains { key.contains($0) }
+        let fixed = [
+            "password", "token", "secret", "cookie", "authorization", "credential", "body", "url", "query", "ssh",
+        ]
+        let privateNames = [
+            "host", "address", "endpoint", "ip", "mac", "ssid", "network", "name", "user", "email", "serial", "uuid",
+            "hardware", "model", "machine", "path", "profile",
+        ]
+        return fixed.contains { key.contains($0) } || privateNames.contains { key.contains($0) }
     }
 
+    /// Scrubs the shapes of personal or network-identifying data that can
+    /// slip into a message: e-mail addresses, home paths, MAC addresses, and
+    /// IPv4/IPv6 addresses. Anything left is a fixed Routewell phrase, a
+    /// method name, or a count.
     private static func sanitizeText(_ text: String) -> String {
-        text.replacingOccurrences(of: "(?i)(bearer\\s+|token[=:]\\s*|password[=:]\\s*)[^\\s,;]+", with: "$1[REDACTED]", options: .regularExpression)
+        var result = text.replacingOccurrences(
+            of: "(?i)(bearer\\s+|token[=:]\\s*|password[=:]\\s*)[^\\s,;]+", with: "$1[REDACTED]",
+            options: .regularExpression)
+        for (pattern, replacement) in scrubPatterns {
+            result = result.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
+        }
+        return result
     }
+
+    private static let scrubPatterns: [(String, String)] = [
+        ("/Users/[^/\\s]+", "~"),
+        ("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "[REDACTED EMAIL]"),
+        ("(?i)\\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\\b", "[REDACTED MAC]"),
+        ("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b", "[REDACTED IP]"),
+        ("(?i)\\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\\b", "[REDACTED IP]"),
+        (
+            "(?i)(?<![0-9a-f:])(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?(?![0-9a-f:])",
+            "[REDACTED IP]"
+        ),
+    ]
 }
 
-private extension JSONEncoder {
-    static var routewellExport: JSONEncoder {
+extension JSONEncoder {
+    fileprivate static var routewellExport: JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601

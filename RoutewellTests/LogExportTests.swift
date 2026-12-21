@@ -13,19 +13,21 @@ import Testing
     components.hour = 13
     components.minute = 55
     let date = Calendar(identifier: .gregorian).date(from: components) ?? .now
-    #expect(GeneralSettingsTab.logsFileName(date) == "Routewell-Logs-2026-12-14-1355.zip")
+    #expect(AdvancedSettingsTab.logsFileName(date) == "Routewell-Logs-2026-12-14-1355.zip")
 }
 
 @MainActor
-@Test func appInfoCarriesVersionBuildAndSystem() {
-    let info = GeneralSettingsTab.appInfo(
+@Test func appInfoCarriesOnlyVersionBuildAndMacOS() {
+    let info = AdvancedSettingsTab.appInfo(
         ["CFBundleShortVersionString": "0.20.6", "CFBundleVersion": "12", "CFBundleIdentifier": "com.simonsolts.Routewell"])
     #expect(info["app"] == "Routewell")
     #expect(info["version"] == "0.20.6")
     #expect(info["build"] == "12")
-    #expect(info["bundleIdentifier"] == "com.simonsolts.Routewell")
     #expect(info["macOS"] == ProcessInfo.processInfo.operatingSystemVersionString)
-    #expect(info["architecture"] != nil)
+    #expect(Set(info.keys) == ["app", "version", "build", "macOS"])
+    #expect(info["bundleIdentifier"] == nil)
+    #expect(info["architecture"] == nil)
+    #expect(info["hostname"] == nil)
 }
 
 @MainActor
@@ -38,4 +40,15 @@ import Testing
     #expect(text.contains("session-log.json"))
     #expect(text.contains("app-info.txt"))
     #expect(text.contains("rpc login failed accessDenied"))
+}
+
+@MainActor
+@Test func loggingControllerExportBundleAddsTheSealedDetailsFileWhenGiven() async throws {
+    let controller = LoggingController(model: AppModel(mode: .mock))
+    let sealed = Data("{\"sealed\":true}".utf8)
+    let archive = try await controller.exportBundle(appInfo: ["version": "0.20.6"], sealedDetails: sealed)
+    let text = String(decoding: archive, as: UTF8.self)
+    #expect(text.contains(SealedDetails.fileName))
+    #expect(text.contains("session-log.json"))
+    #expect(text.contains("app-info.txt"))
 }

@@ -10,18 +10,24 @@ public enum LogBundle {
     public static let readMeName = "README.txt"
 
     /// Builds the archive: `session-log.json` (the same redacted JSON the
-    /// Logs screen copies), `app-info.txt` (the given key/value facts) and
-    /// a short README.
-    public static func zip(events: [LogEvent], appInfo: [String: String], now: Date = .now) throws -> Data {
+    /// Logs screen copies), `app-info.txt` (the given key/value facts),
+    /// `system-details.sealed.json` when `sealedDetails` is given (already
+    /// sealed by `SealedDetails`), and a short README.
+    public static func zip(
+        events: [LogEvent], appInfo: [String: String], sealedDetails: Data? = nil, now: Date = .now
+    ) throws -> Data {
         let log = try LogRedactor.export(events)
         let info = Data(appInfoText(appInfo).utf8)
-        let readMe = Data(readMeText(events: events.count, now: now).utf8)
-        return StoredZip.archive(
-            [
-                StoredZip.Entry(name: sessionLogName, data: log),
-                StoredZip.Entry(name: appInfoName, data: info),
-                StoredZip.Entry(name: readMeName, data: readMe),
-            ], now: now)
+        let readMe = Data(readMeText(events: events.count, hasSealedDetails: sealedDetails != nil, now: now).utf8)
+        var entries = [
+            StoredZip.Entry(name: sessionLogName, data: log),
+            StoredZip.Entry(name: appInfoName, data: info),
+        ]
+        if let sealedDetails {
+            entries.append(StoredZip.Entry(name: SealedDetails.fileName, data: sealedDetails))
+        }
+        entries.append(StoredZip.Entry(name: readMeName, data: readMe))
+        return StoredZip.archive(entries, now: now)
     }
 
     /// `key: value` lines, sorted by key, ending in a newline.
@@ -29,8 +35,17 @@ public enum LogBundle {
         appInfo.keys.sorted().map { "\($0): \(appInfo[$0] ?? "")\n" }.joined()
     }
 
-    private static func readMeText(events: Int, now: Date) -> String {
+    private static func readMeText(events: Int, hasSealedDetails: Bool, now: Date) -> String {
         let stamp = ISO8601DateFormatter().string(from: now)
+        let sealed =
+            hasSealedDetails
+            ? """
+            system-details.sealed.json  Optional identifying details (this Mac's host name and
+                            user name, macOS version and chip, the selected router's name and
+                            address), sealed to the Routewell diagnostics key with a fresh key per
+                            export. It cannot be read without the private key.
+            """
+            : ""
         return """
             Routewell log export
             Exported: \(stamp)
@@ -38,9 +53,9 @@ public enum LogBundle {
 
             session-log.json  This app session's diagnostic events, redacted the same way
                               as Logs › Copy redacted JSON: no router addresses, credentials,
-                              session tokens, or request bodies.
-            app-info.txt      App version, build, and macOS version.
-
+                              session tokens, device names, or request bodies.
+            app-info.txt      App name, version, build, and macOS version. No hardware details.
+            \(sealed)
             The log is this session only; Routewell keeps no log files on disk.
             """
     }

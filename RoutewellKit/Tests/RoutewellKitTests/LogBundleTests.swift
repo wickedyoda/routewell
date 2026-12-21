@@ -127,3 +127,15 @@ private struct ZipReader {
             | UInt32(bytes[offset + 3]) << 24
     }
 }
+
+@Test func logBundleHoldsSealedDetailsWhenGiven() throws {
+    let sealed = Data("{\"format\":\"routewell-sealed-v1\"}".utf8)
+    let archive = try LogBundle.zip(
+        events: [LogEvent(level: .info, kind: .session, message: "hello")],
+        appInfo: ["app": "Routewell"], sealedDetails: sealed)
+    let zip = try ZipReader(archive)
+    #expect(zip.names == [LogBundle.sessionLogName, LogBundle.appInfoName, SealedDetails.fileName, LogBundle.readMeName])
+    #expect(zip.data(SealedDetails.fileName) == sealed)
+    let readMe = try #require(zip.data(LogBundle.readMeName))
+    #expect(String(decoding: readMe, as: UTF8.self).contains("system-details.sealed.json"))
+}

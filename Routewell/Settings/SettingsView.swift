@@ -27,7 +27,7 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var model = model
         TabView(selection: $model.settingsTab) {
-            GeneralSettingsTab(environment: environment)
+            GeneralSettingsTab()
                 .tabItem { Label(SettingsTab.general.rawValue, systemImage: SettingsTab.general.symbol) }
                 .tag(SettingsTab.general)
             routerTab
@@ -36,7 +36,7 @@ struct SettingsView: View {
             NotificationsSettingsTab()
                 .tabItem { Label(SettingsTab.notifications.rawValue, systemImage: SettingsTab.notifications.symbol) }
                 .tag(SettingsTab.notifications)
-            AdvancedSettingsTab()
+            AdvancedSettingsTab(environment: environment)
                 .tabItem { Label(SettingsTab.advanced.rawValue, systemImage: SettingsTab.advanced.symbol) }
                 .tag(SettingsTab.advanced)
         }

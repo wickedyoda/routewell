@@ -35,9 +35,9 @@ final class LoggingController {
 
     func export() async throws -> Data { try LogRedactor.export(await eventLog.events()) }
 
-    /// The zip Settings › General › Export Logs… saves: this session's
-    /// redacted events and the app facts.
-    func exportBundle(appInfo: [String: String]) async throws -> Data {
-        try LogBundle.zip(events: await eventLog.events(), appInfo: appInfo, now: .now)
+    /// The zip Settings › Advanced › Collect & Export Logs… saves: this
+    /// session's redacted events, the app facts, and optional sealed details.
+    func exportBundle(appInfo: [String: String], sealedDetails: Data? = nil) async throws -> Data {
+        try LogBundle.zip(events: await eventLog.events(), appInfo: appInfo, sealedDetails: sealedDetails, now: .now)
     }
 }
