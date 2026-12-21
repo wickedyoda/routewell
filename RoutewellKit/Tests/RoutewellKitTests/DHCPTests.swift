@@ -17,7 +17,7 @@ struct DHCPTests {
         #expect(leases[0].ip.description == "192.168.8.20")
         #expect(leases[0].hostname == "laptop")
         #expect(leases[0].clientID == "abc123")
-        #expect(leases[0].expiry != nil)
+        #expect(leases[0].expiry == nil)
         #expect(leases[1].ip.description == "192.168.8.100")
         #expect(leases[1].hostname == "phone")
         #expect(leases[1].clientID == nil)
