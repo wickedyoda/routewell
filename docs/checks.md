@@ -77,23 +77,32 @@ entitlements minus the Keychain group, verifies the signature with
 ```
 Routewell-<version>-<build>-<sha>.zip
 Routewell-<version>-<build>-<sha>.zip.sha256
+Routewell-<version>-<build>-<sha>.dmg
+Routewell-<version>-<build>-<sha>.dmg.sha256
 ```
 
 to the run's artifacts (`Routewell-app-<full sha>`, kept 30 days). `ditto -c -k`
 is used rather than `zip`, because `zip` drops resource forks and the bundle's
 permissions, which breaks the signature.
 
+The `.dmg` is the installer image: `Routewell.app`, an Applications symlink,
+`packaging/Install Routewell.command` (copies the app to /Applications, clears
+the quarantine flag, opens it) and `packaging/Read Me.txt`. It is built with
+`hdiutil create -format UDZO`, verified with `hdiutil verify`, and carries the
+same `.sha256` sidecar. Both the zip and the dmg go to the release.
+
 Pushing a `v*` tag publishes the same two files as a GitHub release, so a
 download does not expire: `git tag v0.1.0 && git push origin v0.1.0`. A tag
 whose name contains `beta` (for example `v0.20.6.beta`) is published as a
 pre-release, so it is not offered as Latest.
 
-The app is ad-hoc signed: it is not notarized, so a download carries the
-quarantine flag. On the Mac that unzips it:
+The app is ad-hoc signed: it is not notarized, so a browser download carries
+the quarantine flag. From the disk image either double-click
+`Install Routewell.command` or, after dragging the app out:
 
 ```bash
-xattr -dr com.apple.quarantine Routewell.app
-open Routewell.app
+xattr -dr com.apple.quarantine /Applications/Routewell.app
+open /Applications/Routewell.app
 ```
 
 Releasing properly needs a Developer ID certificate and `notarytool`; the job
