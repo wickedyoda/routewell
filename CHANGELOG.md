@@ -13,11 +13,14 @@ tags from this repository. Releases before `v0.20.6.beta` belong to the
 
 - Network › Overview now shows connection, client, AdGuard Home, Ethernet port, and DHCP lease summaries instead of the "Overview is next" placeholder.
 - Network › DHCP lists active leases from `/tmp/dhcp.leases` over SSH — IP address, hostname, MAC address, and lease expiry. ([#20](https://github.com/wickedyoda/routewell/pull/20))
+- Network › Map shows the WAN/router, enabled Wi-Fi networks, and connected clients.
+- Network › Health surfaces the session health checks with freshness and failure details.
+- Network › Quality summarizes gateway latency, Ethernet errors/drops, Wi-Fi signal, per-band client counts, and DHCP lease expiry.
 - Multiple router profiles: the sidebar footer is now a router menu for switching profiles and choosing **Add Router…** to set up another router without removing the first. Each profile keeps its own credentials, certificate pin, SSH settings, and AdGuard config.
 
 ### Changed
 
-- Network › Overview and DHCP are available alongside Wi-Fi and Ports; Map, Health, and Quality remain next.
+- All seven Network segments are now available: Overview, Map, Wi-Fi, DHCP, Ports, Health, and Quality.
 
 ## [0.20.14.beta] - 2026-12-21
 

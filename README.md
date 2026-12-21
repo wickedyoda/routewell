@@ -69,8 +69,11 @@ account and no cloud service.
 - **Router.** See performance, Multi-WAN, DNS, SQM, and firmware updates. With
   SSH on, see Ethernet ports, storage, system logs, DHCP reservations, and run
   network tests.
-- **Network.** The Network screen starts with live **Wi‑Fi** and **Ports**
-  segments; Overview, Map, DHCP, Health, and Quality are next.
+- **Network.** The Network screen now has live **Overview**, **Map**, **Wi‑Fi**,
+  **DHCP**, **Ports**, **Health**, and **Quality** segments. Map shows the router,
+  enabled Wi‑Fi networks, and connected clients; DHCP and Ports read over SSH;
+  Health surfaces the session health checks; Quality summarizes latency,
+  Ethernet errors, Wi‑Fi signals, band counts, and lease expiry.
 - **Wi‑Fi.** An air map plots every Wi‑Fi device by band and signal strength
   and suggests improvements, such as a faster band or a separate IoT network.
   Edit names, passwords, security, and bands; set each radio's channel, width,
@@ -146,9 +149,8 @@ These pages are the source for the repository's GitHub Wiki how-to pages.
 
 ## Coming next
 
-Next on the list: the rest of the Network screen (Overview, Map, DHCP, Health,
-Quality), multiple-router support, maintenance tasks, notifications,
-analytics, VPN, and applications.
+Next on the list: maintenance tasks, notifications, analytics, VPN, and
+applications.
 
 ## Get Routewell
 
