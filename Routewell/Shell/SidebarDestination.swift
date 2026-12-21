@@ -1,6 +1,9 @@
 import SwiftUI
 
-enum SidebarGroup: String, CaseIterable { case monitoring = "Monitoring", operations = "Operations" }
+enum SidebarGroup: String, CaseIterable {
+    case monitoring = "Monitoring"
+    case operations = "Operations"
+}
 
 enum SidebarDestination: String, CaseIterable, Identifiable {
     case overview, router, wifi, network, clients, adGuard, analytics
@@ -53,7 +56,7 @@ enum SidebarDestination: String, CaseIterable, Identifiable {
         switch self {
         case .adGuard: AdGuardTab.allCases.map(\.rawValue)
         case .analytics: ["Overview", "Data", "DNS"]
-        case .network: ["Overview", "Map", "Wi-Fi", "DHCP", "Ports", "Health", "Quality"]
+        case .network: NetworkTab.allCases.map(\.rawValue)
         case .router: RouterSegment.allCases.map(\.rawValue)
         case .wifi: WiFiTab.allCases.map(\.rawValue)
         case .maintenance: ["Operations", "Health", "Snapshots", "Reports", "Support"]
@@ -63,6 +66,17 @@ enum SidebarDestination: String, CaseIterable, Identifiable {
     /// Clients shows its count above the table; Router has nine segments and
     /// no subtitle in any mockup. AdGuard Home and Wi-Fi show the router model.
     var showsSubtitle: Bool { self != .clients && self != .router }
+}
+
+/// The Network screen's tabs.
+enum NetworkTab: String, CaseIterable {
+    case overview = "Overview"
+    case map = "Map"
+    case wiFi = "Wi-Fi"
+    case dhcp = "DHCP"
+    case ports = "Ports"
+    case health = "Health"
+    case quality = "Quality"
 }
 
 /// The Wi-Fi screen's tabs.
