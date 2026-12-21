@@ -135,6 +135,7 @@ router. Sign in with your router's admin password. AdGuard Home and SSH are
 optional, and you can set up SSH later.
 
 To build Routewell from source, see [Building Routewell](docs/building.md).
+Release history is in [CHANGELOG.md](CHANGELOG.md).
 
 For a fresh build without a release, run the **Install file** workflow from the
 [Actions](https://github.com/wickedyoda/routewell/actions/workflows/install.yml)
