@@ -18,7 +18,7 @@ Routewell is an unofficial macOS app for **GL.iNet routers**. It shows router he
 
 ## Good to know
 
-- **One router at a time.** Settings › Router → Start Setup Again replaces the current router. Multiple-router support is on the roadmap.
+- **Multiple routers.** Open the router menu in the sidebar footer to switch profiles or choose **Add Router…**. Each profile keeps its own credentials, certificate pin, SSH settings, and AdGuard Home configuration.
 - **Credentials stay in the Keychain.** Router and AdGuard passwords, and the SSH key file reference, are stored in macOS Keychain. Profile JSON contains references, not secrets.
 - **Local network only.** macOS asks for Local Network permission on first launch. Routewell connects over HTTPS to the router and refuses unexpected redirects.
 - **Beta software.** Do not rely on Routewell to manage a network other people depend on. See the disclaimer in the [README](../../README.md).

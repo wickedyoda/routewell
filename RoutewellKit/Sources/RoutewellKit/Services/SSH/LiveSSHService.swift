@@ -13,7 +13,8 @@ public actor LiveSSHService: SSHService {
     /// RouterPilot's 20 s per-command timeout; 256 KiB covers 250 log lines.
     public static let limits = ProcessLimits(deadline: .seconds(20), maxOutputBytes: 256 * 1024)
 
-    public init(runner: any SSHCommandRunning, clock: @Sendable @escaping () -> Date = { Date() }, timeZone: TimeZone = .current) {
+    public init(runner: any SSHCommandRunning, clock: @Sendable @escaping () -> Date = { Date() }, timeZone: TimeZone = .current)
+    {
         self.runner = runner
         self.clock = clock
         self.timeZone = timeZone
@@ -27,7 +28,8 @@ public actor LiveSSHService: SSHService {
                 // The command ran but the reply was not the expected JSON.
                 return SSHProbeResult(capability: Capability(observedAt: now), failure: .other("malformed board"))
             }
-            return SSHProbeResult(capability: Capability(.supported, evidence: .successfulResponse, observedAt: now), board: board)
+            return SSHProbeResult(
+                capability: Capability(.supported, evidence: .successfulResponse, observedAt: now), board: board)
         case .failure(let failure):
             return SSHProbeResult(capability: Self.capability(for: failure, at: now), failure: failure)
         }
@@ -69,6 +71,16 @@ public actor LiveSSHService: SSHService {
         }
     }
 
+    public func dhcpLeases() async throws -> AreaRefreshResult<[DHCPLease]> {
+        let attemptedAt = clock()
+        switch try await read(.dhcpLeases) {
+        case .success(let output):
+            return .success(DHCPLeaseParser.parse(output.stdout), observedAt: attemptedAt, source: .routerSSH)
+        case .failure(let failure):
+            return .failure(failure.category, attemptedAt: attemptedAt)
+        }
+    }
+
     public func storage() async throws -> AreaRefreshResult<StorageStatus> {
         let attemptedAt = clock()
         var status = StorageStatus()
@@ -91,7 +103,9 @@ public actor LiveSSHService: SSHService {
         case .failure(let failure): failures.append(failure)
         }
 
-        if case .unknown = status.root, case .unknown = status.external, case .unknown = status.samba, let failure = failures.first {
+        if case .unknown = status.root, case .unknown = status.external, case .unknown = status.samba,
+            let failure = failures.first
+        {
             return .failure(failure.category, attemptedAt: attemptedAt)
         }
         return .success(status, observedAt: attemptedAt, source: .routerSSH)
@@ -100,14 +114,16 @@ public actor LiveSSHService: SSHService {
     public func logTail() async throws -> AreaRefreshResult<RouterLogTail> {
         let attemptedAt = clock()
         switch try await read(.logTail) {
-        case .success(let output): return .success(LogReadParser.parse(output.stdout, timeZone: timeZone), observedAt: attemptedAt, source: .routerSSH)
+        case .success(let output):
+            return .success(LogReadParser.parse(output.stdout, timeZone: timeZone), observedAt: attemptedAt, source: .routerSSH)
         case .failure(let failure): return .failure(failure.category, attemptedAt: attemptedAt)
         }
     }
 
     public func adGuardProcess() async throws -> Observed<Int> {
         switch try await read(.adGuardProcess, allowedExitStatuses: [0, 1]) {
-        case .success(let output): ProcessIDParser.adGuardProcessID(output.stdout, stderr: output.stderr, exitStatus: output.exitStatus)
+        case .success(let output):
+            ProcessIDParser.adGuardProcessID(output.stdout, stderr: output.stderr, exitStatus: output.exitStatus)
         case .failure: .unknown
         }
     }
@@ -123,7 +139,8 @@ public actor LiveSSHService: SSHService {
         return resources
     }
 
-    private func read(_ command: SSHCommand, allowedExitStatuses: Set<Int32> = [0]) async throws -> Result<SSHOutput, SSHFailure> {
+    private func read(_ command: SSHCommand, allowedExitStatuses: Set<Int32> = [0]) async throws -> Result<SSHOutput, SSHFailure>
+    {
         try await runner.read(command, limits: Self.limits, allowedExitStatuses: allowedExitStatuses)
     }
 }
@@ -137,12 +154,18 @@ struct SSHOutput: Sendable {
 extension SSHCommandRunning {
     /// Runs one command. Cancellation propagates; every other failure is a
     /// typed result. A remote exit status outside `allowedExitStatuses` fails.
-    func read(_ command: SSHCommand, limits: ProcessLimits, allowedExitStatuses: Set<Int32> = [0]) async throws -> Result<SSHOutput, SSHFailure> {
+    func read(_ command: SSHCommand, limits: ProcessLimits, allowedExitStatuses: Set<Int32> = [0]) async throws -> Result<
+        SSHOutput, SSHFailure
+    > {
         do {
             let result = try await run(command, limits: limits)
-            guard allowedExitStatuses.contains(result.exitStatus) else { return .failure(.commandFailed(exitStatus: result.exitStatus)) }
-            return .success(SSHOutput(stdout: String(decoding: result.stdout, as: UTF8.self),
-                                      stderr: String(decoding: result.stderr, as: UTF8.self), exitStatus: result.exitStatus))
+            guard allowedExitStatuses.contains(result.exitStatus) else {
+                return .failure(.commandFailed(exitStatus: result.exitStatus))
+            }
+            return .success(
+                SSHOutput(
+                    stdout: String(decoding: result.stdout, as: UTF8.self),
+                    stderr: String(decoding: result.stderr, as: UTF8.self), exitStatus: result.exitStatus))
         } catch let failure as SSHFailure {
             if Task.isCancelled { throw CancellationError() }
             return .failure(failure)

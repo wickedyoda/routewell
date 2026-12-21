@@ -45,9 +45,9 @@ public protocol QueryLogService: FeatureService {
     func page(_ query: QueryLogQuery) async throws -> AreaRefreshResult<QueryLogPage>
 }
 
-public extension QueryLogService {
+extension QueryLogService {
     /// Throws only `CancellationError`; every other failure is a result.
-    func recentQueries(search: String?, limit: Int) async throws -> AreaRefreshResult<QueryLogPage> {
+    public func recentQueries(search: String?, limit: Int) async throws -> AreaRefreshResult<QueryLogPage> {
         try await page(QueryLogQuery(search: search, limit: limit))
     }
 }
@@ -65,8 +65,8 @@ public protocol AdGuardOverviewService: Sendable {
     func versionCheck() async throws -> Result<AdGuardVersionCheck, RefreshFailureCategory>
 }
 
-public extension AdGuardOverviewService {
-    func versionCheck() async throws -> Result<AdGuardVersionCheck, RefreshFailureCategory> { .failure(.unavailable) }
+extension AdGuardOverviewService {
+    public func versionCheck() async throws -> Result<AdGuardVersionCheck, RefreshFailureCategory> { .failure(.unavailable) }
 }
 
 /// The Router screen's RPC reads beyond the Overview areas.
@@ -112,6 +112,8 @@ public protocol SSHService: FeatureService {
     func ports() async throws -> AreaRefreshResult<RouterPortsStatus>
     /// Router › Storage: root filesystem, external volumes, Samba shares.
     func storage() async throws -> AreaRefreshResult<StorageStatus>
+    /// Network › DHCP: `/tmp/dhcp.leases`.
+    func dhcpLeases() async throws -> AreaRefreshResult<[DHCPLease]>
     /// Router › Logs: the last 250 lines, newest first.
     func logTail() async throws -> AreaRefreshResult<RouterLogTail>
     /// The AdGuard Home process ID; `unavailable` when no process runs.
@@ -120,10 +122,13 @@ public protocol SSHService: FeatureService {
     func adGuardResources() async throws -> AdGuardResources
 }
 
-public extension SSHService {
-    func adGuardResources() async throws -> AdGuardResources { AdGuardResources() }
+extension SSHService {
+    public func adGuardResources() async throws -> AdGuardResources { AdGuardResources() }
+    public func dhcpLeases() async throws -> AreaRefreshResult<[DHCPLease]> {
+        .failure(.unavailable, attemptedAt: Date())
+    }
 
-    func probe() async -> Capability {
+    public func probe() async -> Capability {
         (try? await check())?.capability ?? Capability()
     }
 }

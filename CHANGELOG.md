@@ -7,6 +7,21 @@ tags from this repository. Releases before `v0.20.6.beta` belong to the
 
 ## [Unreleased]
 
+## [0.20.15.beta] - 2026-12-21
+
+### Added
+
+- Network › Overview now shows connection, client, AdGuard Home, Ethernet port, and DHCP lease summaries instead of the "Overview is next" placeholder.
+- Network › DHCP lists active leases from `/tmp/dhcp.leases` over SSH — IP address, hostname, MAC address, and lease expiry. ([#20](https://github.com/wickedyoda/routewell/pull/20))
+- Network › Map shows the WAN/router, enabled Wi-Fi networks, and connected clients.
+- Network › Health surfaces the session health checks with freshness and failure details.
+- Network › Quality summarizes gateway latency, Ethernet errors/drops, Wi-Fi signal, per-band client counts, and DHCP lease expiry.
+- Multiple router profiles: the sidebar footer is now a router menu for switching profiles and choosing **Add Router…** to set up another router without removing the first. Each profile keeps its own credentials, certificate pin, SSH settings, and AdGuard config.
+
+### Changed
+
+- All seven Network segments are now available: Overview, Map, Wi-Fi, DHCP, Ports, Health, and Quality.
+
 ## [0.20.14.beta] - 2026-12-21
 
 ### Changed
@@ -80,6 +95,7 @@ tags from this repository. Releases before `v0.20.6.beta` belong to the
 
 - Builds are gated by quality and security checks: Swift format lint on changed files, actionlint, gitleaks history scan, OSV dependency scan, plist/entitlements validation, documentation links, and Xcode project validation. ([#2](https://github.com/wickedyoda/routewell/pull/2))
 
+[0.20.15.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.15.beta
 [0.20.14.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.14.beta
 [0.20.13.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.13.beta
 [0.20.12.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.12.beta

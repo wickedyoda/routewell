@@ -344,7 +344,7 @@ final class RefreshController {
 
     // MARK: SSH
 
-    enum SSHRead: Hashable { case ports, storage, logs, adGuardProcess, adGuardResources, wifiAir }
+    enum SSHRead: Hashable { case ports, storage, dhcp, logs, adGuardProcess, adGuardResources, wifiAir }
 
     private struct SSHWork {
         let lease: SessionLease
@@ -362,6 +362,7 @@ final class RefreshController {
             switch NetworkTab(rawValue: model.subpages[.network] ?? "") ?? .overview {
             case .wiFi: return model.wifiApplying ? [] : [.wifiAir]
             case .ports: return [.ports]
+            case .dhcp: return [.dhcp]
             default: return []
             }
         }
@@ -411,8 +412,8 @@ final class RefreshController {
                 model.acceptSSHProbe(result, token: token)
             }
             guard model.sshProbe?.capability.state == .supported else { return }
-            for read in [SSHRead.adGuardProcess, .adGuardResources, .wifiAir, .ports, .storage, .logs] where reads.contains(read)
-            {
+            for read in [SSHRead.adGuardProcess, .adGuardResources, .wifiAir, .ports, .storage, .dhcp, .logs]
+            where reads.contains(read) {
                 switch read {
                 case .ports:
                     guard let result = try await session.query(lease, { try await $0.ssh?.ports() }) else { return }
@@ -422,6 +423,10 @@ final class RefreshController {
                     guard let result = try await session.query(lease, { try await $0.ssh?.storage() }) else { return }
                     guard !Task.isCancelled else { return }
                     model.acceptStorage(result, token: token)
+                case .dhcp:
+                    guard let result = try await session.query(lease, { try await $0.ssh?.dhcpLeases() }) else { return }
+                    guard !Task.isCancelled else { return }
+                    model.acceptDHCP(result, token: token)
                 case .logs:
                     guard let result = try await session.query(lease, { try await $0.ssh?.logTail() }) else { return }
                     guard !Task.isCancelled else { return }

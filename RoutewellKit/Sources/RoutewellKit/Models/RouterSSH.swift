@@ -12,8 +12,10 @@ public struct SystemBoard: Sendable, Equatable {
     public var kernel: String?
     public var target: String?
 
-    public init(model: String? = nil, hostname: String? = nil, boardName: String? = nil,
-                releaseVersion: String? = nil, kernel: String? = nil, target: String? = nil) {
+    public init(
+        model: String? = nil, hostname: String? = nil, boardName: String? = nil,
+        releaseVersion: String? = nil, kernel: String? = nil, target: String? = nil
+    ) {
         self.model = model
         self.hostname = hostname
         self.boardName = boardName
@@ -70,9 +72,11 @@ public struct EthernetPortStatus: Sendable, Equatable {
     public var rxDropped: Int64?
     public var txDropped: Int64?
 
-    public init(name: String, link: LinkState = .unknown, speedMbps: Int? = nil, duplex: String? = nil,
-                rxBytes: Int64? = nil, txBytes: Int64? = nil, rxErrors: Int64? = nil, txErrors: Int64? = nil,
-                rxDropped: Int64? = nil, txDropped: Int64? = nil) {
+    public init(
+        name: String, link: LinkState = .unknown, speedMbps: Int? = nil, duplex: String? = nil,
+        rxBytes: Int64? = nil, txBytes: Int64? = nil, rxErrors: Int64? = nil, txErrors: Int64? = nil,
+        rxDropped: Int64? = nil, txDropped: Int64? = nil
+    ) {
         self.name = name
         self.link = link
         self.speedMbps = speedMbps
@@ -128,6 +132,28 @@ public struct LinkChangeLog: Sendable, Equatable {
     }
 }
 
+// MARK: - DHCP leases
+
+/// One `/tmp/dhcp.leases` row: expiry, client MAC, leased IPv4 address,
+/// hostname, and client identifier. The router prints `*` when hostname or
+/// client identifier is not known.
+public struct DHCPLease: Sendable, Equatable, Identifiable {
+    public var id: String { "\(mac.normalized)-\(ip.description)" }
+    public var expiry: Date?
+    public var mac: MACAddress
+    public var ip: IPv4Literal
+    public var hostname: String?
+    public var clientID: String?
+
+    public init(expiry: Date?, mac: MACAddress, ip: IPv4Literal, hostname: String? = nil, clientID: String? = nil) {
+        self.expiry = expiry
+        self.mac = mac
+        self.ip = ip
+        self.hostname = hostname
+        self.clientID = clientID
+    }
+}
+
 // MARK: - Storage
 
 /// `df -h /`, verbatim human sizes (`7.2G`) as the router prints them.
@@ -158,8 +184,10 @@ public struct MountedVolume: Sendable, Equatable {
     public var usedBytes: Int64?
     public var availableBytes: Int64?
 
-    public init(device: String, mountPoint: String, fileSystemType: String? = nil,
-                totalBytes: Int64? = nil, usedBytes: Int64? = nil, availableBytes: Int64? = nil) {
+    public init(
+        device: String, mountPoint: String, fileSystemType: String? = nil,
+        totalBytes: Int64? = nil, usedBytes: Int64? = nil, availableBytes: Int64? = nil
+    ) {
         self.device = device
         self.mountPoint = mountPoint
         self.fileSystemType = fileSystemType
@@ -202,8 +230,10 @@ public struct StorageStatus: Sendable, Equatable {
     public var external: Observed<[MountedVolume]>
     public var samba: Observed<SambaStatus>
 
-    public init(root: Observed<RootFilesystem> = .unknown, external: Observed<[MountedVolume]> = .unknown,
-                samba: Observed<SambaStatus> = .unknown) {
+    public init(
+        root: Observed<RootFilesystem> = .unknown, external: Observed<[MountedVolume]> = .unknown,
+        samba: Observed<SambaStatus> = .unknown
+    ) {
         self.root = root
         self.external = external
         self.samba = samba
@@ -294,8 +324,10 @@ public struct RouterLogEntry: Sendable, Equatable, Identifiable {
     public var message: String
     public var line: String
 
-    public init(id: Int, time: Date?, facility: String?, severity: RouterLogSeverity?, source: String,
-                category: RouterLogCategory, message: String, line: String) {
+    public init(
+        id: Int, time: Date?, facility: String?, severity: RouterLogSeverity?, source: String,
+        category: RouterLogCategory, message: String, line: String
+    ) {
         self.id = id
         self.time = time
         self.facility = facility
@@ -309,9 +341,9 @@ public struct RouterLogEntry: Sendable, Equatable, Identifiable {
     /// `user.err`, or the part the router reported.
     public var facilityPriority: String? {
         switch (facility, severity) {
-        case let (facility?, severity?): "\(facility).\(severity.label)"
-        case let (nil, severity?): severity.label
-        case let (facility?, nil): facility
+        case (let facility?, let severity?): "\(facility).\(severity.label)"
+        case (nil, let severity?): severity.label
+        case (let facility?, nil): facility
         case (nil, nil): nil
         }
     }
