@@ -1,6 +1,7 @@
 import Foundation
-import Testing
 import RoutewellKit
+import Testing
+
 @testable import Routewell
 
 @MainActor @Test func settingsAndProfilesSurviveRelaunchWithoutSecretsInJSON() async throws {
@@ -83,9 +84,11 @@ import RoutewellKit
     defer { try? FileManager.default.removeItem(at: directory) }
     let fake = InMemoryCredentialStore()
     let failSwitch = FlushFailSwitch()
-    let store = AtomicJSONStore(directory: directory, beforeCommit: {
-        if failSwitch.shouldFail { throw StoreError.writeFailed }
-    })
+    let store = AtomicJSONStore(
+        directory: directory,
+        beforeCommit: {
+            if failSwitch.shouldFail { throw StoreError.writeFailed }
+        })
     let persistence = PersistenceController(model: AppModel(mode: .live), store: store, credentials: fake)
     await persistence.load()
     let before = persistence.profiles
@@ -103,9 +106,11 @@ import RoutewellKit
     defer { try? FileManager.default.removeItem(at: directory) }
     let fake = InMemoryCredentialStore()
     let failSwitch = FlushFailSwitch()
-    let store = AtomicJSONStore(directory: directory, beforeCommit: {
-        if failSwitch.shouldFail { throw StoreError.writeFailed }
-    })
+    let store = AtomicJSONStore(
+        directory: directory,
+        beforeCommit: {
+            if failSwitch.shouldFail { throw StoreError.writeFailed }
+        })
     let persistence = PersistenceController(model: AppModel(mode: .live), store: store, credentials: fake)
     await persistence.load()
     let oldEndpoint = try RouterEndpoint.parse("192.168.8.1")
@@ -121,9 +126,12 @@ import RoutewellKit
     #expect(!updated)
     #expect(persistence.selectedProfile == selected)
     #expect(try await fake.read(selected.credential) == secret)
-    await #expect(throws: CredentialError.missing) { try await fake.read(RouterProfile(
-        id: selected.id, name: selected.name, liveEndpoint: newEndpoint
-    ).credential) }
+    await #expect(throws: CredentialError.missing) {
+        try await fake.read(
+            RouterProfile(
+                id: selected.id, name: selected.name, liveEndpoint: newEndpoint
+            ).credential)
+    }
 }
 
 private final class FlushFailSwitch: @unchecked Sendable {
@@ -142,4 +150,29 @@ private final class FlushFailSwitch: @unchecked Sendable {
     let selected = try #require(persistence.selectedProfile)
     await #expect(throws: CredentialError.missing) { try await fake.read(selected.credential) }
     #expect(!persistence.isSaving)
+}
+
+@MainActor @Test func sshKeyReferenceLivesInKeychainNotProfileJSON() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let fake = InMemoryCredentialStore()
+    let persistence = PersistenceController(
+        model: AppModel(mode: .live), store: AtomicJSONStore(directory: directory), credentials: fake)
+    await persistence.load()
+    let endpoint = try RouterEndpoint.parse("192.168.8.1")
+    let profile = RouterProfile(
+        name: "Home", liveEndpoint: endpoint,
+        ssh: SSHSettings(enabled: true, keyFilePath: "/Users/me/.ssh/id_ed25519", keyFileBookmark: Data([1, 2, 3])))
+    #expect(await persistence.addLiveProfile(profile, password: Data("router-pw".utf8)))
+
+    let json = try String(contentsOf: directory.appendingPathComponent("profiles.json"), encoding: .utf8)
+    #expect(!json.contains("id_ed25519"))
+    #expect(!json.contains("AQID"))
+
+    let restored = PersistenceController(
+        model: AppModel(mode: .live), store: AtomicJSONStore(directory: directory), credentials: fake)
+    await restored.load()
+    #expect(restored.selectedProfile?.ssh?.keyFilePath == "/Users/me/.ssh/id_ed25519")
+    #expect(restored.selectedProfile?.ssh?.keyFileBookmark == Data([1, 2, 3]))
+    #expect(restored.selectedProfile?.ssh?.identity == .keyFile(URL(fileURLWithPath: "/Users/me/.ssh/id_ed25519")))
 }

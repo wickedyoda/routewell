@@ -32,9 +32,29 @@ final class PersistenceController {
         self.model = model
         self.store = store
         self.credentials = credentials
-        profiles = ProfileSettings(profiles: AppEnvironment.mockProfiles.enumerated().map {
-            RouterProfile(name: $0.element, endpoint: "mock://\($0.offset == 0 ? "home" : "travel")")
-        })
+        profiles = ProfileSettings(
+            profiles: AppEnvironment.mockProfiles.enumerated().map {
+                RouterProfile(name: $0.element, endpoint: "mock://\($0.offset == 0 ? "home" : "travel")")
+            })
+    }
+
+    private func sshKeyReference(for profile: RouterProfile) -> CredentialReference {
+        CredentialReference(profileID: profile.id, endpoint: profile.endpoint, kind: .sshKeyReference)
+    }
+
+    /// Keeps the SSH key file reference out of the plain profile JSON: the
+    /// bookmark (which grants read access to the private key) and the path
+    /// live in the Keychain like the router password.
+    private func storeSSHKeyReference(for profile: RouterProfile) async {
+        guard let ssh = profile.ssh else { return }
+        let reference = sshKeyReference(for: profile)
+        if ssh.keyFilePath != nil || ssh.keyFileBookmark != nil {
+            if let data = try? JSONEncoder().encode(SSHKeyReference(path: ssh.keyFilePath, bookmark: ssh.keyFileBookmark)) {
+                try? await credentials.save(data, for: reference)
+            }
+        } else if !ssh.useAgent {
+            try? await credentials.delete(reference)
+        }
     }
 
     func load() async {
@@ -42,18 +62,41 @@ final class PersistenceController {
             do {
                 if let saved = try await store.load(AppSettings.self, from: .settings) {
                     model.showInMenuBar = saved.showInMenuBar
-                    model.refreshIntervalSeconds = [15, 30, 60].contains(saved.refreshIntervalSeconds) ? saved.refreshIntervalSeconds : 30
+                    model.refreshIntervalSeconds =
+                        [15, 30, 60].contains(saved.refreshIntervalSeconds) ? saved.refreshIntervalSeconds : 30
                     model.pauseWhenHidden = saved.pauseWhenHidden
                     model.showStatusBar = saved.showStatusBar
                     model.clientsDetailsVisible = saved.clientsDetailsVisible
-                    model.clientsDetailsHeight = min(max(saved.clientsDetailsHeight, AppModel.clientsDetailsHeightRange.lowerBound),
-                                                     AppModel.clientsDetailsHeightRange.upperBound)
+                    model.clientsDetailsHeight = min(
+                        max(saved.clientsDetailsHeight, AppModel.clientsDetailsHeightRange.lowerBound),
+                        AppModel.clientsDetailsHeightRange.upperBound)
                     model.clientsDetailsSection = saved.clientsDetailsSection
                 }
             } catch { report(error, file: .settings) }
             do {
                 if let saved = try await store.load(ProfileSettings.self, from: .profiles) {
-                    profiles = saved
+                    var restored = saved
+                    for index in restored.profiles.indices {
+                        let profile = restored.profiles[index]
+                        guard let ssh = profile.ssh else { continue }
+                        var reference: SSHKeyReference?
+                        if let data = try? await credentials.read(sshKeyReference(for: profile)),
+                            let decoded = try? JSONDecoder().decode(SSHKeyReference.self, from: data)
+                        {
+                            reference = decoded
+                        } else if ssh.keyFilePath != nil || ssh.keyFileBookmark != nil {
+                            // A profile saved before the reference moved to the Keychain.
+                            reference = SSHKeyReference(path: ssh.keyFilePath, bookmark: ssh.keyFileBookmark)
+                            if let data = try? JSONEncoder().encode(reference) {
+                                try? await credentials.save(data, for: sshKeyReference(for: profile))
+                            }
+                        }
+                        if let reference {
+                            restored.profiles[index].ssh?.keyFilePath = reference.path
+                            restored.profiles[index].ssh?.keyFileBookmark = reference.bookmark
+                        }
+                    }
+                    profiles = restored
                     if !saved.profiles.contains(where: { $0.id == saved.selectedID }) {
                         profiles.selectedID = saved.profiles.first?.id
                     }
@@ -76,7 +119,8 @@ final class PersistenceController {
     func addMockProfile() {
         guard !credentialBusy else { return }
         let id = UUID()
-        let profile = RouterProfile(id: id, name: "Mock \(profiles.profiles.count + 1)", endpoint: "mock://\(id.uuidString.lowercased())")
+        let profile = RouterProfile(
+            id: id, name: "Mock \(profiles.profiles.count + 1)", endpoint: "mock://\(id.uuidString.lowercased())")
         profiles.profiles.append(profile)
         profiles.selectedID = id
         credentialMessage = nil
@@ -122,12 +166,16 @@ final class PersistenceController {
         do {
             // If JSON fails afterwards, retrying deletion is safe: Keychain delete is idempotent.
             try await credentials.delete(profile.credential)
+            try? await credentials.delete(sshKeyReference(for: profile))
             profiles.profiles.removeAll { $0.id == profile.id }
             profiles.selectedID = profiles.profiles.first?.id
             credentialMessage = "Mock profile credentials removed."
             await flush()
             return true
-        } catch { credentialMessage = credentialError(error); return false }
+        } catch {
+            credentialMessage = credentialError(error)
+            return false
+        }
     }
 
     /// Removes one profile and its Keychain items (router password and any
@@ -136,8 +184,10 @@ final class PersistenceController {
     func removeProfile(_ id: UUID) async {
         guard let profile = profiles.profiles.first(where: { $0.id == id }) else { return }
         try? await credentials.delete(profile.credential)
+        try? await credentials.delete(sshKeyReference(for: profile))
         if profile.liveEndpoint != nil {
-            try? await credentials.delete(CredentialReference(profileID: profile.id, endpoint: profile.endpoint, kind: .adGuardPassword))
+            try? await credentials.delete(
+                CredentialReference(profileID: profile.id, endpoint: profile.endpoint, kind: .adGuardPassword))
         }
         profiles.profiles.removeAll { $0.id == id }
         if profiles.selectedID == id { profiles.selectedID = profiles.profiles.first?.id }
@@ -159,7 +209,10 @@ final class PersistenceController {
         return true
     }
 
-    enum CredentialAction { case save(Data), check, delete }
+    enum CredentialAction {
+        case save(Data)
+        case check, delete
+    }
     func credential(_ action: CredentialAction) async {
         guard let profile = selectedProfile, !credentialBusy else { return }
         credentialBusy = true
@@ -195,7 +248,8 @@ final class PersistenceController {
     @discardableResult
     func updateLiveAddress(_ endpoint: RouterEndpoint) async -> Bool {
         guard let old = selectedProfile, old.liveEndpoint != nil, !credentialBusy,
-              let index = profiles.profiles.firstIndex(where: { $0.id == old.id }) else { return false }
+            let index = profiles.profiles.firstIndex(where: { $0.id == old.id })
+        else { return false }
         // The same address keys the same Keychain items: nothing to move.
         guard endpoint != old.liveEndpoint else { return true }
         credentialBusy = true
@@ -208,11 +262,16 @@ final class PersistenceController {
         // A separate AdGuard Home password is keyed by the address too.
         let oldAdGuard = CredentialReference(profileID: old.id, endpoint: old.endpoint, kind: .adGuardPassword)
         let newAdGuard = CredentialReference(profileID: rebuilt.id, endpoint: rebuilt.endpoint, kind: .adGuardPassword)
+        let oldSSH = sshKeyReference(for: old)
+        let newSSH = sshKeyReference(for: rebuilt)
         do {
             let secret = try await credentials.read(old.credential)
             try await credentials.save(secret, for: rebuilt.credential)
             if let adGuardSecret = try? await credentials.read(oldAdGuard) {
                 try await credentials.save(adGuardSecret, for: newAdGuard)
+            }
+            if let sshSecret = try? await credentials.read(oldSSH) {
+                try await credentials.save(sshSecret, for: newSSH)
             }
         } catch {
             try? await credentials.delete(rebuilt.credential)
@@ -230,6 +289,7 @@ final class PersistenceController {
         }
         try? await credentials.delete(old.credential)
         try? await credentials.delete(oldAdGuard)
+        try? await credentials.delete(oldSSH)
         return true
     }
 
@@ -237,14 +297,16 @@ final class PersistenceController {
     /// is not rebuilt.
     func renameSelectedProfile(_ name: String) {
         guard let index = profiles.profiles.firstIndex(where: { $0.id == profiles.selectedID }),
-              profiles.profiles[index].name != name else { return }
+            profiles.profiles[index].name != name
+        else { return }
         profiles.profiles[index].name = name
         scheduleSave()
     }
 
     func updateAdGuardSettings(_ settings: AdGuardSettings) {
         guard var profile = selectedProfile, profile.liveEndpoint != nil,
-              let index = profiles.profiles.firstIndex(where: { $0.id == profile.id }) else { return }
+            let index = profiles.profiles.firstIndex(where: { $0.id == profile.id })
+        else { return }
         profile.adGuard = settings
         profiles.profiles[index] = profile
         scheduleSave()
@@ -252,7 +314,8 @@ final class PersistenceController {
 
     func updateSSHSettings(_ settings: SSHSettings) {
         guard var profile = selectedProfile, profile.liveEndpoint != nil,
-              let index = profiles.profiles.firstIndex(where: { $0.id == profile.id }) else { return }
+            let index = profiles.profiles.firstIndex(where: { $0.id == profile.id })
+        else { return }
         profile.ssh = settings
         profiles.profiles[index] = profile
         scheduleSave()
@@ -312,9 +375,13 @@ final class PersistenceController {
     }
 
     private func save(revision current: UInt64) async {
-        guard let store else { isSaving = false; return }
+        guard let store else {
+            isSaving = false
+            return
+        }
         let settings = model.persistedSettings
         let profiles = profiles
+        for profile in profiles.profiles { await storeSSHKeyReference(for: profile) }
         isSaving = true
         // `.trust` is owned by `TrustController` and `.devices` by
         // `DeviceRegistry`; `TrustController` writes through

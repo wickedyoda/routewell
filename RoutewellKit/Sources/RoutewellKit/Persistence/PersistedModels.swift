@@ -49,8 +49,23 @@ public struct AdGuardSettings: Codable, Equatable, Sendable {
     }
 }
 
+/// The chosen SSH key file reference. Kept in the Keychain (encrypted) rather
+/// than the profile JSON: the security-scoped bookmark is what lets the app
+/// read the private key, so it is treated as a secret.
+public struct SSHKeyReference: Codable, Equatable, Sendable {
+    public var path: String?
+    public var bookmark: Data?
+
+    public init(path: String? = nil, bookmark: Data? = nil) {
+        self.path = path
+        self.bookmark = bookmark
+    }
+}
+
 /// SSH access for a live router profile. Key-only: there is no password
-/// field. `enabled` is true only after the host key was trusted.
+/// field. `enabled` is true only after the host key was trusted. The key file
+/// reference is encoded only in memory; `PersistenceController` moves it to
+/// the Keychain, so the profile JSON never holds the bookmark or path.
 public struct SSHSettings: Codable, Equatable, Sendable {
     public var enabled: Bool = false
     public var port: Int = 22
@@ -62,8 +77,10 @@ public struct SSHSettings: Codable, Equatable, Sendable {
     /// Use the SSH agent from `SSH_AUTH_SOCK` instead of a key file.
     public var useAgent: Bool = false
 
-    public init(enabled: Bool = false, port: Int = 22, user: String = "root", keyFilePath: String? = nil,
-                keyFileBookmark: Data? = nil, useAgent: Bool = false) {
+    public init(
+        enabled: Bool = false, port: Int = 22, user: String = "root", keyFilePath: String? = nil,
+        keyFileBookmark: Data? = nil, useAgent: Bool = false
+    ) {
         self.enabled = enabled
         self.port = port
         self.user = user
@@ -84,6 +101,15 @@ public struct SSHSettings: Codable, Equatable, Sendable {
         keyFilePath = try values.decodeIfPresent(String.self, forKey: .keyFilePath)
         keyFileBookmark = try values.decodeIfPresent(Data.self, forKey: .keyFileBookmark)
         useAgent = try values.decodeIfPresent(Bool.self, forKey: .useAgent) ?? false
+    }
+
+    /// Profile JSON omits the key file reference; the Keychain holds it.
+    public func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(enabled, forKey: .enabled)
+        try values.encode(port, forKey: .port)
+        try values.encode(user, forKey: .user)
+        try values.encode(useAgent, forKey: .useAgent)
     }
 
     /// The identity these settings name, or `nil` when neither a key file
@@ -129,7 +155,8 @@ public struct RouterProfile: Codable, Identifiable, Equatable, Sendable {
         ssh = try values.decodeIfPresent(SSHSettings.self, forKey: .ssh)
         setupComplete = try values.decodeIfPresent(Bool.self, forKey: .setupComplete) ?? true
         guard credential.profileID == id, credential.endpoint == endpoint else {
-            throw DecodingError.dataCorruptedError(forKey: .credential, in: values, debugDescription: "Credential reference does not match profile")
+            throw DecodingError.dataCorruptedError(
+                forKey: .credential, in: values, debugDescription: "Credential reference does not match profile")
         }
     }
 
