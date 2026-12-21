@@ -1,0 +1,28 @@
+Routewell - beta
+
+This build is ad-hoc signed, not notarized by Apple, so macOS holds it the
+first time it is opened. Two ways to install:
+
+1. Double-click "Install Routewell.command". It copies Routewell to
+   /Applications, clears the download flag (quarantine), and opens it.
+   If macOS will not run the command, open Terminal and paste:
+
+       bash "/Volumes/Routewell/Install Routewell.command"
+
+2. Or drag Routewell to Applications, then open Terminal and paste:
+
+       xattr -dr com.apple.quarantine /Applications/Routewell.app
+
+   then open Routewell. Without that line, use System Settings > Privacy &
+   Security > Open Anyway.
+
+A Developer ID signature and Apple notarization would remove these steps; the
+project has no paid Apple Developer membership, so the download is ad-hoc
+signed instead.
+
+To update, install the newer disk image the same way. Your router settings
+stay in place.
+
+Routewell is licensed under GPL v3 with an attribution term; see LICENSE and
+NOTICE in the repository:
+https://github.com/wickedyoda/routewell

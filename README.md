@@ -114,10 +114,15 @@ analytics, VPN, and applications.
 > other people depend on.
 
 Download the latest beta from the
-[Releases page](https://github.com/wickedyoda/routewell/releases). This fork's
-builds are ad-hoc signed, not notarized, so after unzipping run
-`xattr -dr com.apple.quarantine Routewell.app` before opening it, then move
-**Routewell** to your Applications folder.
+[Releases page](https://github.com/wickedyoda/routewell/releases) — take the
+`.dmg` (a `.zip` is there too). This fork's builds are ad-hoc signed, not
+notarized by Apple, so the first launch needs one permission step:
+
+1. Open the disk image and double-click **Install Routewell.command**. It
+   copies Routewell to Applications, clears the download flag, and opens it.
+2. Or drag Routewell to Applications, then run
+   `xattr -dr com.apple.quarantine /Applications/Routewell.app` in Terminal
+   (without it, use System Settings › Privacy & Security › Open Anyway).
 
 Routewell needs macOS 26 or later.
 

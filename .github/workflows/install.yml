@@ -108,6 +108,28 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist"
 
+      - name: Make the installer disk image
+        run: |
+          set -euo pipefail
+          app="$DERIVED_DATA/Build/Products/Release/Routewell.app"
+          short=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")
+          name="Routewell-${short}-${build}-$(git rev-parse --short=7 HEAD).dmg"
+          echo "DMG_NAME=$name" >> "$GITHUB_ENV"
+          staging="$RUNNER_TEMP/dmg"
+          rm -rf "$staging"
+          mkdir -p "$staging"
+          /usr/bin/ditto "$app" "$staging/Routewell.app"
+          ln -s /Applications "$staging/Applications"
+          cp "packaging/Install Routewell.command" "$staging/Install Routewell.command"
+          chmod +x "$staging/Install Routewell.command"
+          cp "packaging/Read Me.txt" "$staging/Read Me.txt"
+          hdiutil create -volname "Routewell" -srcfolder "$staging" -ov -format UDZO "$RUNNER_TEMP/$name"
+          hdiutil verify "$RUNNER_TEMP/$name"
+          cd "$RUNNER_TEMP"
+          shasum -a 256 "$name" | tee "$name.sha256"
+          ls -lh "$name"
+
       - name: Zip the app
         run: |
           set -euo pipefail
@@ -130,7 +152,7 @@ jobs:
             echo "- Commit: \`$GITHUB_SHA\`"
             echo "- SHA-256: \`$(cut -d' ' -f1 "$name.sha256")\`"
             echo ""
-            echo "Ad-hoc signed, not notarized. After unzipping: \`xattr -dr com.apple.quarantine Routewell.app\`."
+            echo "Ad-hoc signed, not notarized. From the dmg: double-click Install Routewell.command, or run \`xattr -dr com.apple.quarantine /Applications/Routewell.app\` after dragging."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the install file
@@ -142,6 +164,8 @@ jobs:
           path: |
             ${{ runner.temp }}/Routewell-*.zip
             ${{ runner.temp }}/Routewell-*.zip.sha256
+            ${{ runner.temp }}/Routewell-*.dmg
+            ${{ runner.temp }}/Routewell-*.dmg.sha256
 
       # Optional: name a tag and the same two files are attached to a release.
       # A new beta tag becomes a pre-release, so GitHub does not offer it as
@@ -168,4 +192,5 @@ jobs:
             esac
           fi
           gh release upload "$RELEASE_TAG" \
-            "$RUNNER_TEMP/$ZIP_NAME" "$RUNNER_TEMP/$ZIP_NAME.sha256" --clobber
+            "$RUNNER_TEMP/$ZIP_NAME" "$RUNNER_TEMP/$ZIP_NAME.sha256" \
+            "$RUNNER_TEMP/$DMG_NAME" "$RUNNER_TEMP/$DMG_NAME.sha256" --clobber
