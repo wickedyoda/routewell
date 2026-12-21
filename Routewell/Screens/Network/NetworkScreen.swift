@@ -393,7 +393,7 @@ struct NetworkHealthSegment: View {
 
     static func detail(_ check: HealthCheck) -> String? {
         switch check.state {
-        case .recentlyFailed(let category): category.message
+        case .recentlyFailed(let category): category.failureCategory.message
         case .refreshing: check.tone == .inProgress ? "A refresh is running" : nil
         case .stale: "No successful read in the last hour"
         default: nil
