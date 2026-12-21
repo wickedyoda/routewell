@@ -1,0 +1,121 @@
+name: Windows
+
+on:
+  push:
+    branches: [windows-build]
+    tags: ['windows-v*']
+  pull_request:
+    branches: [main, windows-build]
+    paths:
+      - 'windows/**'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Windows checks
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Restore core projects
+        run: |
+          dotnet restore windows/Routewell.Windows.Core/Routewell.Windows.Core.csproj
+          dotnet restore windows/Routewell.Windows.Tests/Routewell.Windows.Tests.csproj
+          dotnet restore windows/Routewell.Windows/Routewell.Windows.csproj
+      - name: Run core tests
+        run: dotnet test windows/Routewell.Windows.Tests/Routewell.Windows.Tests.csproj -c Release --no-restore
+      - name: Build WPF app
+        run: dotnet build windows/Routewell.Windows/Routewell.Windows.csproj -c Release -r win-x64 --no-restore
+
+  build:
+    name: Build Windows exe
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Publish single-file exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '1.0.0-beta'
+          $name = "Routewell-$version-win-x64.exe"
+          $publish = Join-Path $env:RUNNER_TEMP 'routewell-win-x64'
+          if (Test-Path $publish) { Remove-Item -Recurse -Force $publish }
+          dotnet publish windows/Routewell.Windows/Routewell.Windows.csproj -c Release -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=None `
+            -o $publish
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+          $exe = Join-Path $publish 'Routewell.exe'
+          if (-not (Test-Path $exe)) { throw 'Routewell.exe was not produced.' }
+          $files = @(Get-ChildItem $publish -File)
+          if ($files.Count -ne 1) {
+            throw "Expected a single file in publish output, found $($files.Count): $($files.Name -join ', ')"
+          }
+          $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+          if ($info.ProductName -ne 'Routewell for Windows') {
+            throw "Unexpected ProductName '$($info.ProductName)'."
+          }
+          if (-not $info.FileVersion.StartsWith('1.0.0')) {
+            throw "Unexpected FileVersion '$($info.FileVersion)'."
+          }
+          $target = Join-Path $env:RUNNER_TEMP $name
+          Copy-Item -LiteralPath $exe -Destination $target
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $target).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content -Encoding ascii (Join-Path $env:RUNNER_TEMP "$name.sha256")
+          Write-Host "Built $name ($((Get-Item $target).Length) bytes), SHA-256 $hash"
+
+      - name: Upload Windows exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: Routewell-Windows-1.0.0-beta
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            ${{ runner.temp }}/Routewell-1.0.0-beta-win-x64.exe
+            ${{ runner.temp }}/Routewell-1.0.0-beta-win-x64.exe.sha256
+
+      - name: Attach the exe to the release
+        if: startsWith(github.ref, 'refs/tags/windows-v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = 'Routewell-1.0.0-beta-win-x64.exe'
+          $asset = Join-Path $env:RUNNER_TEMP $name
+          $sha = "$asset.sha256"
+          $notes = "Built from $env:GITHUB_SHA by the Windows workflow."
+          & gh release view "$env:GITHUB_REF_NAME" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $env:GITHUB_REF_NAME exists; replacing its files."
+          } elseif ("$env:GITHUB_REF_NAME" -like '*beta*') {
+            & gh release create "$env:GITHUB_REF_NAME" --title "$env:GITHUB_REF_NAME" --prerelease --notes "$notes"
+            if ($LASTEXITCODE -ne 0) { throw "Could not create release $env:GITHUB_REF_NAME." }
+          } else {
+            & gh release create "$env:GITHUB_REF_NAME" --title "$env:GITHUB_REF_NAME" --notes "$notes"
+            if ($LASTEXITCODE -ne 0) { throw "Could not create release $env:GITHUB_REF_NAME." }
+          }
+          & gh release upload "$env:GITHUB_REF_NAME" "$asset" "$sha" --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Could not upload release assets." }

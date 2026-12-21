@@ -28,6 +28,11 @@ DerivedData/
 xcuserdata/
 .build-artifacts/
 
+# .NET / Windows build output
+windows/**/bin/
+windows/**/obj/
+windows/**/publish/
+
 # Locally recorded router responses; review and derive safe test fixtures instead.
 /RoutewellKit/Tests/RoutewellKitTests/Fixtures/recorded*/
 

@@ -1,0 +1,118 @@
+<Window x:Class="Routewell.Windows.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Routewell for Windows" Height="760" Width="1180" MinHeight="620" MinWidth="980"
+        Background="#F5F5F7" Closing="Window_Closing">
+    <Grid>
+        <!-- Setup panel -->
+        <Grid x:Name="SetupPanel">
+            <StackPanel Width="460" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="Routewell" FontSize="34" FontWeight="SemiBold" Foreground="#111827"/>
+                <TextBlock Text="Routewell for Windows · 1.0.0-beta" FontSize="14" Foreground="#6B7280" Margin="0,4,0,20"/>
+                <TextBlock Text="Connect to a GL.iNet router over HTTPS. The router password is encrypted with Windows DPAPI and stored on this PC."
+                           TextWrapping="Wrap" Foreground="#4B5563" Margin="0,0,0,18"/>
+                <TextBlock Text="Router address" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <TextBox x:Name="AddressBox" Height="34" VerticalContentAlignment="Center" Margin="0,0,0,4"/>
+                <TextBlock Text="IP address or host name. Include a port for a non-standard HTTPS port, for example 10.0.84.1:7443."
+                           TextWrapping="Wrap" FontSize="12" Foreground="#6B7280" Margin="0,0,0,12"/>
+                <TextBlock Text="Router password" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <PasswordBox x:Name="PasswordBox" Height="34" VerticalContentAlignment="Center" Margin="0,0,0,10"/>
+                <CheckBox x:Name="RememberBox" Content="Remember password on this PC (encrypted)" IsChecked="True" Margin="0,0,0,16"/>
+                <Button x:Name="ConnectButton" Content="Connect" Height="36" Click="Connect_Click"/>
+                <TextBlock x:Name="SetupStatus" TextWrapping="Wrap" Foreground="#B91C1C" Margin="0,14,0,0"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Main panel -->
+        <Grid x:Name="MainPanel" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="220"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="#111827">
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Top" Margin="18,20,18,12">
+                        <TextBlock Text="Routewell" Foreground="White" FontSize="22" FontWeight="SemiBold"/>
+                        <TextBlock Text="Windows beta 1.0.0-beta" Foreground="#9CA3AF" FontSize="12" Margin="0,2,0,0"/>
+                        <TextBlock x:Name="SidebarSubtitle" Foreground="#D1D5DB" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="14">
+                        <Button Content="Refresh" Click="Refresh_Click" Margin="0,0,0,8" Height="32"/>
+                        <Button Content="Disconnect" Click="Disconnect_Click" Height="32"/>
+                    </StackPanel>
+                    <ListBox x:Name="NavList" Background="Transparent" BorderThickness="0"
+                             Foreground="White" SelectionChanged="NavList_SelectionChanged">
+                        <ListBoxItem Content="Overview" IsSelected="True"/>
+                        <ListBoxItem Content="Wi-Fi"/>
+                        <ListBoxItem Content="Clients"/>
+                        <ListBoxItem Content="AdGuard Home"/>
+                        <ListBoxItem Content="Network"/>
+                        <ListBoxItem Content="Diagnostics"/>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="28">
+                    <TextBlock x:Name="PageTitle" Text="Overview" FontSize="26" FontWeight="SemiBold" Foreground="#111827"/>
+                    <TextBlock x:Name="PageSubtitle" Foreground="#6B7280" Margin="0,4,0,18" TextWrapping="Wrap"/>
+
+                    <StackPanel x:Name="OverviewPanel">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Router" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <TextBlock x:Name="ModelText" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="FirmwareText" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="HostnameText" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="InternetText"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Resources" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <TextBlock x:Name="UptimeText" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="MemoryText" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="TemperatureText" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="LoadText"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Clients and AdGuard Home" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <TextBlock x:Name="ClientsText" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="AdGuardText"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Wi-Fi networks" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <TextBlock x:Name="WifiText" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock x:Name="LastRefreshText" Foreground="#6B7280" FontSize="12"/>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PlaceholderPanel" Visibility="Collapsed">
+                        <Border Style="{StaticResource Card}">
+                            <TextBlock x:Name="PlaceholderText" TextWrapping="Wrap" FontSize="14" Foreground="#4B5563"/>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel x:Name="DiagnosticsPanel" Visibility="Collapsed">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Session log" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <TextBlock Text="Session-only. No passwords, session IDs, router addresses, or device names are written to this log."
+                                           TextWrapping="Wrap" Foreground="#6B7280" FontSize="12" Margin="0,0,0,10"/>
+                                <ListBox x:Name="ActivityList" Height="240" FontFamily="Consolas" FontSize="12"/>
+                                <Button Content="Export Logs…" Click="ExportLogs_Click" HorizontalAlignment="Left" Margin="0,12,0,0" Width="130" Height="32"/>
+                                <TextBlock x:Name="ExportStatus" Foreground="#6B7280" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Window>
