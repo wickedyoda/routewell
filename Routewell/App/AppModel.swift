@@ -22,9 +22,24 @@ final class AppModel {
     /// in its own window and the main window stays closed.
     var needsSetup: Bool { mode == .live && !hasLiveEndpoint }
     func setHasLiveEndpoint(_ value: Bool) { hasLiveEndpoint = value }
-    var showInMenuBar = true { didSet { refreshSettingsChanged?(); persistenceSettingsChanged?() } }
-    var refreshIntervalSeconds = 30 { didSet { refreshSettingsChanged?(); persistenceSettingsChanged?() } }
-    var pauseWhenHidden = true { didSet { refreshSettingsChanged?(); persistenceSettingsChanged?() } }
+    var showInMenuBar = true {
+        didSet {
+            refreshSettingsChanged?()
+            persistenceSettingsChanged?()
+        }
+    }
+    var refreshIntervalSeconds = 30 {
+        didSet {
+            refreshSettingsChanged?()
+            persistenceSettingsChanged?()
+        }
+    }
+    var pauseWhenHidden = true {
+        didSet {
+            refreshSettingsChanged?()
+            persistenceSettingsChanged?()
+        }
+    }
     @ObservationIgnored var refreshSettingsChanged: (() -> Void)?
     @ObservationIgnored var screenChanged: (() -> Void)?
     @ObservationIgnored var persistenceSettingsChanged: (() -> Void)?
@@ -215,6 +230,8 @@ final class AppModel {
     private(set) var linkChanges = LinkChangeLog()
     private(set) var storage: StorageStatus?
     private(set) var storageFreshness = Freshness()
+    private(set) var dhcpLeases: [DHCPLease]?
+    private(set) var dhcpFreshness = Freshness()
     private(set) var routerLogs: RouterLogTail?
     private(set) var routerLogsFreshness = Freshness()
     private(set) var adGuardProcessID: Observed<Int> = .unknown
@@ -238,6 +255,8 @@ final class AppModel {
         portsFreshness = Freshness()
         storage = nil
         storageFreshness = Freshness()
+        dhcpLeases = nil
+        dhcpFreshness = Freshness()
         routerLogs = nil
         routerLogsFreshness = Freshness()
         adGuardProcessID = .unknown
@@ -261,6 +280,11 @@ final class AppModel {
     func acceptStorage(_ result: AreaRefreshResult<StorageStatus>, token: SessionToken) {
         guard session.isReady, token == session.expectedToken else { return }
         Self.apply(result, to: &storage, freshness: &storageFreshness)
+    }
+
+    func acceptDHCP(_ result: AreaRefreshResult<[DHCPLease]>, token: SessionToken) {
+        guard session.isReady, token == session.expectedToken else { return }
+        Self.apply(result, to: &dhcpLeases, freshness: &dhcpFreshness)
     }
 
     func acceptRouterLogs(_ result: AreaRefreshResult<RouterLogTail>, token: SessionToken) {
@@ -303,9 +327,10 @@ final class AppModel {
         self.snapshot = snapshot
         evaluatedAt = now
         if let snapshot {
-            freshness = Dictionary(uniqueKeysWithValues: ScreenRefreshPlan.overviewAreas.map {
-                ($0, Freshness(lastSuccess: snapshot.observedAt, lastAttempt: snapshot.observedAt, source: .mock))
-            })
+            freshness = Dictionary(
+                uniqueKeysWithValues: ScreenRefreshPlan.overviewAreas.map {
+                    ($0, Freshness(lastSuccess: snapshot.observedAt, lastAttempt: snapshot.observedAt, source: .mock))
+                })
         }
         healthChecks = HealthEvaluator().evaluate(snapshot: snapshot, freshness: freshness, now: now)
     }
@@ -422,8 +447,8 @@ final class AppModel {
     }
 }
 
-private extension AppModel.Completion {
-    var date: Date {
+extension AppModel.Completion {
+    fileprivate var date: Date {
         switch self {
         case .snapshot(let snapshot): snapshot.observedAt
         case .result(_, let date): date

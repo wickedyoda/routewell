@@ -7,6 +7,17 @@ tags from this repository. Releases before `v0.20.6.beta` belong to the
 
 ## [Unreleased]
 
+## [0.20.15.beta] - 2026-12-21
+
+### Added
+
+- Network › Overview now shows connection, client, AdGuard Home, Ethernet port, and DHCP lease summaries instead of the "Overview is next" placeholder.
+- Network › DHCP lists active leases from `/tmp/dhcp.leases` over SSH — IP address, hostname, MAC address, and lease expiry. ([#20](https://github.com/wickedyoda/routewell/pull/20))
+
+### Changed
+
+- Network › Overview and DHCP are available alongside Wi-Fi and Ports; Map, Health, and Quality remain next.
+
 ## [0.20.14.beta] - 2026-12-21
 
 ### Changed
@@ -80,6 +91,7 @@ tags from this repository. Releases before `v0.20.6.beta` belong to the
 
 - Builds are gated by quality and security checks: Swift format lint on changed files, actionlint, gitleaks history scan, OSV dependency scan, plist/entitlements validation, documentation links, and Xcode project validation. ([#2](https://github.com/wickedyoda/routewell/pull/2))
 
+[0.20.15.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.15.beta
 [0.20.14.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.14.beta
 [0.20.13.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.13.beta
 [0.20.12.beta]: https://github.com/wickedyoda/routewell/releases/tag/v0.20.12.beta
