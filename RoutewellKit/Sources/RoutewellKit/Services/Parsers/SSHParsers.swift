@@ -182,10 +182,11 @@ public enum DHCPLeaseParser {
         text.split(whereSeparator: \.isNewline).compactMap { line in
             let fields = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
             guard fields.count >= 4,
+                let seconds = Int64(fields[0]),
                 let mac = MACAddress(fields[1]),
                 let ip = IPv4Literal(fields[2])
             else { return nil }
-            let expiry = Int64(fields[0]).flatMap { $0 > 0 ? Date(timeIntervalSince1970: TimeInterval($0)) : nil }
+            let expiry = seconds > 0 ? Date(timeIntervalSince1970: TimeInterval(seconds)) : nil
             let hostname = fields[3] == "*" || fields[3].isEmpty ? nil : fields[3]
             let clientID = fields.count > 4 && fields[4] != "*" && !fields[4].isEmpty ? fields[4] : nil
             return DHCPLease(expiry: expiry, mac: mac, ip: ip, hostname: hostname, clientID: clientID)
