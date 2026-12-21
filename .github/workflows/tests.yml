@@ -30,6 +30,12 @@ jobs:
           # merge base with the PR's target branch.
           fetch-depth: 0
 
+      - name: Block windows-build merges into main
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'windows-build'
+        run: |
+          echo "::error::windows-build never merges into main. The Windows workflow builds Routewell.exe from windows-build after its checks; keep Windows work on windows-build."
+          exit 1
+
       - name: Install check tools
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
