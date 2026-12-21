@@ -1,5 +1,5 @@
-import SwiftUI
 import RoutewellKit
+import SwiftUI
 
 struct MainWindow: View {
     let environment: AppEnvironment
@@ -36,7 +36,8 @@ struct MainWindow: View {
                         if model.mode == .mock {
                             HStack {
                                 Label("Mock data", systemImage: "testtube.2").fontWeight(.medium)
-                                Text("\(model.session.expectedToken?.profileID ?? "Sample router") · no network connection").foregroundStyle(.secondary)
+                                Text("\(model.session.expectedToken?.profileID ?? "Sample router") · no network connection")
+                                    .foregroundStyle(.secondary)
                                 Spacer()
                             }
                             .font(.subheadline).padding(.horizontal, 20).padding(.vertical, 9)
@@ -91,18 +92,43 @@ struct MainWindow: View {
     }
 
     private var sidebarFooter: some View {
-        HStack(spacing: 9) {
-            StatusDot(tone: model.snapshot?.router.reachability.tone ?? .unknown)
-            VStack(alignment: .leading, spacing: 3) {
-                // The name from Settings › Router, so a rename shows here at once.
-                Text(environment.persistence.selectedProfile?.name ?? model.snapshot?.router.hostname ?? "No router connected").font(.callout)
-                Text(footerDetail)
-                    .font(.caption).foregroundStyle(.secondary)
+        Menu {
+            ForEach(environment.persistence.profiles.profiles, id: \.id) { profile in
+                Button {
+                    environment.selectProfile(profile.id)
+                } label: {
+                    if profile.id == environment.persistence.profiles.selectedID {
+                        Label(profile.name, systemImage: "checkmark")
+                    } else {
+                        Text(profile.name)
+                    }
+                }
             }
-            Spacer(minLength: 0)
+            Divider()
+            Button("Add Router…") { environment.beginAddRouter() }
+        } label: {
+            HStack(spacing: 9) {
+                StatusDot(tone: model.snapshot?.router.reachability.tone ?? .unknown)
+                VStack(alignment: .leading, spacing: 3) {
+                    // The name from Settings › Router, so a rename shows here at once.
+                    Text(
+                        environment.persistence.selectedProfile?.name ?? model.snapshot?.router.hostname ?? "No router connected"
+                    ).font(.callout)
+                    Text(footerDetail)
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(14)
+            .contentShape(Rectangle())
         }
-        .padding(14)
-        .accessibilityElement(children: .combine)
+        .menuStyle(.borderlessButton)
+        .help("Switch router or add another router")
+        .accessibilityLabel("Router profile: \(environment.persistence.selectedProfile?.name ?? "None")")
     }
 
     /// No status dot on AdGuard Home.
@@ -143,10 +169,13 @@ struct MainWindow: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if showsSegments {
             ToolbarItem(placement: .principal) {
-                Picker("Section", selection: Binding(
-                    get: { model.subpages[model.selection] ?? model.selection.segments.first ?? "" },
-                    set: { model.subpages[model.selection] = $0 }
-                )) {
+                Picker(
+                    "Section",
+                    selection: Binding(
+                        get: { model.subpages[model.selection] ?? model.selection.segments.first ?? "" },
+                        set: { model.subpages[model.selection] = $0 }
+                    )
+                ) {
                     ForEach(model.selection.segments, id: \.self) { Text($0).tag($0) }
                 }.pickerStyle(.segmented)
             }

@@ -54,6 +54,9 @@ account and no cloud service.
 - **Credentials stay in the Keychain.** Router passwords, AdGuard Home
   passwords, and the SSH key reference are stored in the macOS Keychain;
   profiles hold references only.
+- **Multiple routers.** The sidebar footer opens a router menu for switching
+  profiles and choosing **Add Router…**. Each router keeps its own credentials,
+  certificate pin, SSH settings, and AdGuard Home configuration.
 - **Fork fixes.** Releases include the router login-session leak fix, the
   ad-hoc Keychain fallback, the 2.4 GHz Auto-width graph fix, and an installer
   disk image.

@@ -13,6 +13,7 @@ tags from this repository. Releases before `v0.20.6.beta` belong to the
 
 - Network › Overview now shows connection, client, AdGuard Home, Ethernet port, and DHCP lease summaries instead of the "Overview is next" placeholder.
 - Network › DHCP lists active leases from `/tmp/dhcp.leases` over SSH — IP address, hostname, MAC address, and lease expiry. ([#20](https://github.com/wickedyoda/routewell/pull/20))
+- Multiple router profiles: the sidebar footer is now a router menu for switching profiles and choosing **Add Router…** to set up another router without removing the first. Each profile keeps its own credentials, certificate pin, SSH settings, and AdGuard config.
 
 ### Changed
 

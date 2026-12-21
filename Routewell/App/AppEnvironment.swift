@@ -318,6 +318,50 @@ final class AppEnvironment {
         }
     }
 
+    /// Switches the active router profile. The selected profile's session is
+    /// rebuilt through the same lease path as a launch, so its Keychain
+    /// credentials, certificate pin, SSH host key, and AdGuard settings are
+    /// read for that router only.
+    func selectProfile(_ id: UUID) {
+        guard persistence.selectedProfile?.id != id,
+            persistence.profiles.profiles.contains(where: { $0.id == id })
+        else { return }
+        persistence.select(id)
+        updateNeedsSetup()
+        #if DEBUG
+            if model.mode == .mock {
+                if let profile = persistence.selectedProfile {
+                    installMock(profile: profile, scenarioID: model.mockScenarioID)
+                } else {
+                    Task { await model.session.disconnect(model: model, refresh: refresh) }
+                }
+                return
+            }
+        #endif
+        guard model.mode == .live, let profile = persistence.selectedProfile, profile.liveEndpoint != nil,
+            let liveBackend = makeLiveBackend(for: profile)
+        else {
+            Task { await model.session.disconnect(model: model, refresh: refresh) }
+            return
+        }
+        setup = model.session.switchProfile(profile.name, model: model, refresh: refresh) {
+            SessionLease(token: $0, backend: liveBackend)
+        }
+    }
+
+    /// Adds another router without removing the current profiles. Onboarding
+    /// appends and selects the new profile; cancelling the window removes only
+    /// that unfinished profile.
+    func beginAddRouter() {
+        #if DEBUG
+            if model.mode == .mock {
+                onboarding.startMock(.found)
+                return
+            }
+        #endif
+        onboarding.start()
+    }
+
     /// Closes the active router login session. Called when the app quits so
     /// the router frees the slot now instead of keeping a dead session until
     /// it expires.

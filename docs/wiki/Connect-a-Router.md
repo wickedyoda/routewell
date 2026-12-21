@@ -42,6 +42,12 @@ Open **Settings › Router**:
 - Edit the router's **Name** or **Address** (`host` or `host:port`).
 - Click **Change…** to replace the saved router password.
 - Click **Test Connection** to check the router, AdGuard Home, and SSH.
-- Click **Start Setup Again…** to remove this router and all of its settings from Routewell and run setup from the beginning. This is the current way to switch to a different router.
+- Click **Start Setup Again…** to remove this router and all of its settings from Routewell and run setup from the beginning.
 
-> **Multiple routers:** the storage model is ready for several profiles, but the current UI manages one router at a time. Multiple-router support is planned.
+## Switch routers or add another router
+
+Open the router menu at the bottom of the sidebar (click the router name). It lists every saved router with a checkmark on the active one, plus **Add Router…**.
+
+- Choose a router to switch to it. Routewell opens a fresh session for that router; its own password, certificate pin, SSH key, host key, and AdGuard Home settings are used.
+- Choose **Add Router…** to run the setup assistant for another router. The new router is added as a separate profile, and the existing routers stay saved.
+- To remove a router, switch to it and use **Settings › Router › Start Setup Again…**. That removes only the selected router and its local settings.
