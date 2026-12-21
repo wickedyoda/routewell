@@ -7,7 +7,7 @@ import Testing
 @Test func sealedDetailsOpensWithItsRecipientsPrivateKeyOnly() throws {
     let recipient = Curve25519.KeyAgreement.PrivateKey()
     let publicKey = recipient.publicKey.rawRepresentation.base64EncodedString()
-    let privateKey = recipient.privateKey.rawRepresentation.base64EncodedString()
+    let privateKey = recipient.rawRepresentation.base64EncodedString()
     let plaintext = Data("{\"hostname\":\"example\"}".utf8)
 
     let envelope = try SealedDetails.seal(plaintext, recipientPublicKeyBase64: publicKey)
