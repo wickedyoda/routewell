@@ -361,6 +361,7 @@ final class RefreshController {
         if model.selection == .network {
             switch NetworkTab(rawValue: model.subpages[.network] ?? "") ?? .overview {
             case .wiFi: return model.wifiApplying ? [] : [.wifiAir]
+            case .overview, .quality: return [.ports, .dhcp]
             case .ports: return [.ports]
             case .dhcp: return [.dhcp]
             default: return []

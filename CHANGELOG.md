@@ -7,6 +7,15 @@ tags from this repository. Releases before `v0.20.6.beta` belong to the
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-21
+
+### Changed
+
+- New build line 0.21.1 (build 22) from a full review of the app.
+- Network › Overview and Network › Quality now request the SSH port and DHCP reads on their own, so those rows populate without visiting the Ports and DHCP tabs first.
+- README copy now reflects the completed Network screen and multiple-router support; the fork note and download link no longer describe the Network screen as unfinished.
+- SECURITY.md now points at this fork's private vulnerability reporting and states the project is used at your own risk.
+
 ## [0.20.15.beta] - 2026-12-21
 
 ### Added
