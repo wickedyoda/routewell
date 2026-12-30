@@ -230,7 +230,7 @@ private func host(_ environment: AppEnvironment) -> NSWindow {
 
     filters.editRules("||saved.example^")
     filters.saveRules()
-    await eventually { filters.serverRules == ["||saved.example^"] && !environment.adGuard.isWriting }
+    await eventually { filters.serverRules == ["||saved.example^"] && !environment.adGuard.isWriting && !filters.hasRuleChanges }
     #expect(!filters.hasRuleChanges)
     #expect(filters.rulesText == "||saved.example^")
 }

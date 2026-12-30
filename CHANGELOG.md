@@ -15,6 +15,7 @@ tags from this repository. Releases before `v0.20.6.beta` belong to the
 - Network › Overview and Network › Quality now request the SSH port and DHCP reads on their own, so those rows populate without visiting the Ports and DHCP tabs first.
 - README copy now reflects the completed Network screen and multiple-router support; the fork note and download link no longer describe the Network screen as unfinished.
 - SECURITY.md now points at this fork's private vulnerability reporting and states the project is used at your own risk.
+- Stabilized the AdGuard filters rules-editor test wait so the save-completion check does not race the controller state.
 
 ## [0.20.15.beta] - 2026-12-21
 
