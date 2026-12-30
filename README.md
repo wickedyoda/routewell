@@ -27,12 +27,13 @@ account and no cloud service.
 > quality and security gates before any build, beta releases built by GitHub
 > Actions, an installer DMG, a fix for the router login-session leak (`-32000`
 > access denied with the right password), a Keychain fallback fix for
-> ad-hoc builds, the start of the Network screen (Wi‑Fi and Ports), and
+> ad-hoc builds, the complete Network screen (Overview, Map, Wi‑Fi, DHCP, Ports,
+> Health, and Quality), multiple-router profiles, and
 > **Settings › Advanced › Collect & Export Logs…** for a redacted diagnostics
 > archive with optional encrypted details. See [CHANGELOG.md](CHANGELOG.md).
 
 <p align="center">
-  <a href="https://github.com/wickedyoda/routewell/releases"><b>Download the latest beta</b></a>
+  <a href="https://github.com/wickedyoda/routewell/releases"><b>Download the latest build</b></a>
   · macOS 26 or later · tested on the GL.iNet Flint 4 with firmware 4.9.1
 </p>
 
@@ -160,7 +161,7 @@ applications.
 > (GL-BE14000) with firmware 4.9.1. Do not rely on it to manage a network that
 > other people depend on.
 
-Download the latest beta from the
+Download the latest build from the
 [Releases page](https://github.com/wickedyoda/routewell/releases) — take the
 `.dmg` (a `.zip` is there too). This fork's builds are ad-hoc signed, not
 notarized by Apple, so the first launch needs one permission step:

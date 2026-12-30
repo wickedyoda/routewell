@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Network: seven segments in the toolbar. Wi-Fi reuses the Wi-Fi screen's
 /// overview, Ports reuses Router › Ports, and DHCP reads the router's leases
-/// over SSH. Map, Health, and Quality are next.
+/// over SSH. Map, Health, and Quality build their views from the session's
+/// client, health-check, port, and lease data.
 struct NetworkScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(AppEnvironment.self) private var environment
